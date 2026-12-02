@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#F8FAFD">
+<title>Tiny Trio: Mini Games</title>
+<!--
+  TINY TRIO — playable prototype + spec for the Android app.
+  Android port: Kotlin + Jetpack Compose + Material 3 (dynamic colour on Android 12+, this blue scheme as fallback).
+  Three offline games: Memory Match, Tic-Tac-Toe (vs phone / 2 players), 2048. No ads, no internet, no login.
+  Saved locally: best scores, theme, vibration, "how to play" tips already seen.
+-->
+<style>
+:root{
+  --primary:#0B57D0; --on-primary:#fff; --primary-container:#D3E3FD; --on-primary-container:#041E49;
+  --secondary-container:#C2E7FF; --on-secondary-container:#001D35;
+  --tertiary:#146C2E; --tertiary-container:#C4EED0; --on-tertiary-container:#072711;
+  --error:#B3261E; --error-container:#F9DEDC; --on-error-container:#410E0B;
+  --surface:#F8FAFD; --surface-low:#F0F4F9; --surface-mid:#E9EEF6; --surface-high:#DDE3EA; --surface-card:#FFFFFF;
+  --on-surface:#1F1F1F; --on-surface-variant:#444746; --outline:#747775; --outline-variant:#C4C7C5;
+  --scrim:rgba(0,0,0,.32);
+}
+:root[data-theme="dark"]{
+  --primary:#A8C7FA; --on-primary:#062E6F; --primary-container:#0842A0; --on-primary-container:#D3E3FD;
+  --secondary-container:#004A77; --on-secondary-container:#C2E7FF;
+  --tertiary:#6DD58C; --tertiary-container:#0F5223; --on-tertiary-container:#C4EED0;
+  --error:#F2B8B5; --error-container:#8C1D18; --on-error-container:#F9DEDC;
+  --surface:#131314; --surface-low:#1B1B1C; --surface-mid:#1E1F20; --surface-high:#282A2C; --surface-card:#1E1F20;
+  --on-surface:#E3E3E3; --on-surface-variant:#C4C7C5; --outline:#8E918F; --outline-variant:#444746;
+  --scrim:rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--surface);color:var(--on-surface);
+  font-family:Roboto,"Google Sans Text","Segoe UI",system-ui,-apple-system,sans-serif;user-select:none;overflow:hidden;
+  transition:background .2s,color .2s}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+svg.i{width:24px;height:24px;fill:currentColor;display:block}
+
+/* ---------- app bar ---------- */
+.screen{position:fixed;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.on{display:flex;animation:enter .22s cubic-bezier(.2,0,0,1)}
+@keyframes enter{from{opacity:0;transform:translateX(24px)}}
+.appbar{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px 0 4px;background:var(--surface)}
+.appbar h1{flex:1;margin:0 0 0 12px;font-size:22px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appbar.large{height:auto;flex-direction:column;align-items:stretch;padding:8px 4px 20px}
+.appbar.large .row{display:flex;justify-content:flex-end}
+.appbar.large h1{font-size:32px;line-height:40px;margin:16px 0 0 16px}
+.appbar.large p{margin:4px 0 0 16px;color:var(--on-surface-variant);font-size:16px}
+.icon-btn{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant);position:relative;overflow:hidden}
+.icon-btn:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.icon-btn:active{background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
+.content{flex:1;overflow:auto;padding:0 16px 24px;display:flex;flex-direction:column;align-items:center}
+.wrap{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center}
+
+/* ---------- home cards ---------- */
+.game-card{width:100%;display:flex;align-items:center;gap:16px;padding:16px;border-radius:24px;margin-bottom:12px;text-align:left;
+  background:var(--surface-low);transition:background .15s,transform .1s}
+.game-card:hover{background:var(--surface-mid)}
+.game-card:active{transform:scale(.98)}
+.game-art{width:72px;height:72px;border-radius:20px;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:500}
+.game-card h2{margin:0;font-size:18px;font-weight:500}
+.game-card p{margin:4px 0 8px;color:var(--on-surface-variant);font-size:14px;line-height:20px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:500;
+  border:1px solid var(--outline-variant);color:var(--on-surface-variant)}
+.footer-note{color:var(--on-surface-variant);font-size:13px;margin-top:12px;text-align:center}
+
+/* ---------- buttons ---------- */
+.btn{height:40px;padding:0 24px;border-radius:20px;font-size:14px;font-weight:500;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:box-shadow .15s,filter .15s}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.filled:hover{box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
+.btn.text{color:var(--primary);padding:0 12px}
+.btn.text:hover{background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.btn svg.i{width:18px;height:18px}
+
+/* segmented button */
+.seg{display:flex;border:1px solid var(--outline);border-radius:20px;overflow:hidden;height:40px;width:100%;max-width:400px;margin:4px 0 12px}
+.seg button{flex:1;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;border-right:1px solid var(--outline)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--secondary-container);color:var(--on-secondary-container)}
+.seg button.on::before{content:"✓";font-size:14px}
+
+/* stats row */
+.stats{display:flex;gap:8px;width:100%;max-width:400px;margin-bottom:12px}
+.stat{flex:1;background:var(--surface-low);border-radius:16px;padding:8px 4px;text-align:center}
+.stat .k{font-size:12px;color:var(--on-surface-variant);font-weight:500}
+.stat .v{font-size:22px;font-weight:500;margin-top:2px}
+.stat.hl{background:var(--primary-container);color:var(--on-primary-container)}
+.stat.hl .k{color:inherit;opacity:.8}
+
+/* tip banner */
+.tip{width:100%;max-width:400px;display:flex;gap:12px;align-items:flex-start;background:var(--surface-mid);border-radius:16px;padding:12px 8px 8px 16px;margin-bottom:12px;font-size:14px;line-height:20px}
+.tip .t{flex:1;padding-top:2px}
+.tip b{font-weight:500}
+.tip.hide{display:none}
+
+/* ---------- memory ---------- */
+.mem-grid{display:grid;gap:8px;width:100%;max-width:400px}
+.mcard{aspect-ratio:3/4;perspective:600px;position:relative}
+.mcard .in{position:absolute;inset:0;transition:transform .35s cubic-bezier(.2,0,0,1);transform-style:preserve-3d}
+.mcard.up .in,.mcard.done .in{transform:rotateY(180deg)}
+.mcard .face{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.mcard .back{background:var(--primary);color:var(--on-primary)}
+.mcard .back::after{content:"";width:28%;aspect-ratio:1;border-radius:50%;border:3px solid color-mix(in srgb,var(--on-primary) 45%,transparent)}
+.mcard .front{background:var(--surface-card);border:1px solid var(--outline-variant);transform:rotateY(180deg);font-size:min(9vw,40px)}
+.mcard.done .front{background:var(--tertiary-container);border-color:transparent;animation:matched .4s ease}
+@keyframes matched{50%{transform:rotateY(180deg) scale(1.08)}}
+
+/* ---------- tic tac toe ---------- */
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(100%,360px,calc(100vh - 380px));aspect-ratio:1;margin:4px 0 16px}
+.ttt button{border-radius:24px;background:var(--surface-mid);display:flex;align-items:center;justify-content:center;transition:background .15s}
+.ttt button:hover:not(:disabled){background:var(--surface-high)}
+.ttt button.win{background:var(--tertiary-container)}
+.ttt svg{width:56%;height:56%}
+.ttt .mx line{stroke:var(--primary);stroke-width:12;stroke-linecap:round;stroke-dasharray:90;stroke-dashoffset:90;animation:draw .25s ease forwards}
+.ttt .mx line:last-child{animation-delay:.12s}
+.ttt .still line,.ttt .still circle{animation:none!important;stroke-dashoffset:0!important}
+.ttt .mo circle{fill:none;stroke:var(--error);stroke-width:12;stroke-dasharray:190;stroke-dashoffset:190;animation:draw .3s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.status{font-size:16px;font-weight:500;height:24px;margin:4px 0 8px;color:var(--on-surface-variant)}
+.status b{color:var(--on-surface)}
+
+/* ---------- 2048 ---------- */
+.g2048{position:relative;width:min(100%,400px,calc(100vh - 330px));aspect-ratio:1;background:var(--surface-high);border-radius:20px;padding:8px;touch-action:none;margin-bottom:12px}
+.g2048 .bg,.g2048 .tiles{position:absolute;inset:8px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:8px}
+.g2048 .bg div{background:var(--surface-mid);border-radius:12px}
+.tile{border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;transition:transform .1s}
+.tile.new{animation:appear .18s ease}
+.tile.merged{animation:merge .18s ease}
+@keyframes appear{from{transform:scale(0)}}
+@keyframes merge{50%{transform:scale(1.15)}}
+
+/* ---------- dialog & snackbar ---------- */
+.scrim{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
+.scrim.on{display:flex;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.dialog{background:var(--surface-high);border-radius:28px;padding:24px;width:100%;max-width:340px;animation:pop .25s cubic-bezier(.2,0,0,1)}
+:root:not([data-theme="dark"]) .dialog{background:#F0F4F9}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.dialog .ic{font-size:40px;text-align:center}
+.dialog h3{margin:12px 0 8px;font-size:24px;font-weight:400;text-align:center}
+.dialog p{margin:0;color:var(--on-surface-variant);font-size:14px;line-height:20px;text-align:center}
+.dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;font-size:16px}
+.set-row small{display:block;color:var(--on-surface-variant);font-size:13px}
+.switch{width:52px;height:32px;border-radius:16px;border:2px solid var(--outline);background:var(--surface-high);position:relative;flex:none;transition:.2s}
+.switch::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:.2s}
+.switch.on{background:var(--primary);border-color:var(--primary)}
+.switch.on::after{left:22px;top:2px;width:24px;height:24px;background:var(--on-primary)}
+.snack{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#303030;color:#F2F2F2;padding:14px 16px;border-radius:4px;
+  font-size:14px;opacity:0;transition:.2s;z-index:30;pointer-events:none;max-width:90vw}
+:root[data-theme="dark"] .snack{background:#E3E3E3;color:#303030}
+.snack.on{opacity:1;transform:translate(-50%,0)}
+canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:20}
+</style>
+</head>
+<body>
+
+<svg style="display:none">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></symbol>
+</svg>
+
+<!-- ================= HOME ================= -->
+<section class="screen on" id="home">
+  <div class="appbar large">
+    <div class="row"><button class="icon-btn" data-open="settings" aria-label="Settings"><svg class="i"><use href="#i-settings"/></svg></button></div>
+    <h1>Tiny Trio</h1>
+    <p>3 mini games for everyone</p>
+  </div>
+  <div class="content"><div class="wrap">
+    <button class="game-card" data-go="memory">
+      <div class="game-art" style="background:var(--primary-container);color:var(--on-primary-container)">🐶</div>
+      <div><h2>Memory Match</h2><p>Flip two cards. Find all the pairs.</p><span class="chip" id="homeMem">Not played yet</span></div>
+    </button>
+    <button class="game-card" data-go="ttt">
+      <div class="game-art" style="background:var(--error-container);color:var(--on-error-container)">✕○</div>
+      <div><h2>Tic-Tac-Toe</h2><p>Get three in a row. Play the phone or a friend.</p><span class="chip" id="homeTtt">Not played yet</span></div>
+    </button>
+    <button class="game-card" data-go="g2048">
+      <div class="game-art" style="background:var(--tertiary-container);color:var(--on-tertiary-container);font-size:24px">2048</div>
+      <div><h2>2048</h2><p>Swipe to join same numbers. Reach 2048!</p><span class="chip" id="home2048">Not played yet</span></div>
+    </button>
+    <div class="footer-note">Works offline · No ads · No sign-in</div>
+  </div></div>
+</section>
+
+<!-- ================= MEMORY ================= -->
+<section class="screen" id="memory">
+  <div class="appbar">
+    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+    <h1>Memory Match</h1>
+    <button class="icon-btn" data-help="memory" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="icon-btn" id="memNew" aria-label="New game"><svg class="i"><use href="#i-refresh"/></svg></button>
+  </div>
+  <div class="content"><div class="wrap">
+    <div class="tip" data-tip="memory"><div class="t"><b>How to play:</b> Tap a card to flip it, then tap another. Same picture? They stay open. Find all pairs with the fewest moves.</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="seg" id="memLevel"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Moves</div><div class="v" id="memMoves">0</div></div>
+      <div class="stat"><div class="k">Pairs</div><div class="v" id="memPairs">0/6</div></div>
+      <div class="stat"><div class="k">Time</div><div class="v" id="memTime">0:00</div></div>
+      <div class="stat hl"><div class="k">Best</div><div class="v" id="memBest">–</div></div>
+    </div>
+    <div class="mem-grid" id="memGrid"></div>
+  </div></div>
+</section>
+
+<!-- ================= TIC TAC TOE ================= -->
+<section class="screen" id="ttt">
+  <div class="appbar">
+    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+    <h1>Tic-Tac-Toe</h1>
+    <button class="icon-btn" data-help="ttt" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="icon-btn" id="tttNew" aria-label="New round"><svg class="i"><use href="#i-refresh"/></svg></button>
+  </div>
+  <div class="content"><div class="wrap">
+    <div class="tip" data-tip="ttt"><div class="t"><b>How to play:</b> Take turns tapping a square. The first to get <b>3 in a row</b> (across, down or diagonal) wins.</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="seg" id="tttMode"><button data-v="easy">vs Phone · Easy</button><button data-v="hard">vs Phone · Hard</button><button data-v="pvp">2 Players</button></div>
+    <div class="stats">
+      <div class="stat"><div class="k" id="tttLabelX">You (✕)</div><div class="v" id="tttX">0</div></div>
+      <div class="stat"><div class="k">Draws</div><div class="v" id="tttD">0</div></div>
+      <div class="stat"><div class="k" id="tttLabelO">Phone (○)</div><div class="v" id="tttO">0</div></div>
+    </div>
+    <div class="status" id="tttStatus"></div>
+    <div class="ttt" id="tttGrid"></div>
+    <button class="btn tonal" id="tttAgain" style="visibility:hidden"><svg class="i"><use href="#i-refresh"/></svg>Play again</button>
+  </div></div>
+</section>
+
+<!-- ================= 2048 ================= -->
+<section class="screen" id="g2048">
+  <div class="appbar">
+    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+    <h1>2048</h1>
+    <button class="icon-btn" data-help="g2048" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="icon-btn" id="g2048Undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
+    <button class="icon-btn" id="g2048New" aria-label="New game"><svg class="i"><use href="#i-refresh"/></svg></button>
+  </div>
+  <div class="content"><div class="wrap">
+    <div class="tip" data-tip="g2048"><div class="t"><b>How to play:</b> Swipe up, down, left or right. All tiles slide. Two tiles with the <b>same number</b> join into one. Make a 2048 tile!</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Score</div><div class="v" id="gScore">0</div></div>
+      <div class="stat hl"><div class="k">Best</div><div class="v" id="gBest">0</div></div>
+    </div>
+    <div class="g2048" id="gBoard"><div class="bg" id="gBg"></div><div class="tiles" id="gTiles"></div></div>
+  </div></div>
+</section>
+
+<!-- ================= DIALOGS ================= -->
+<div class="scrim" id="dlg"><div class="dialog">
+  <div class="ic" id="dlgIcon">🎉</div><h3 id="dlgTitle"></h3><p id="dlgText"></p>
+  <div class="actions" id="dlgActions"></div>
+</div></div>
+
+<div class="scrim" id="settings"><div class="dialog">
+  <h3 style="text-align:left;margin-top:0">Settings</h3>
+  <div class="set-row"><div>Theme<small id="themeLabel">System default</small></div>
+    <div class="seg" id="themeSeg" style="width:170px;margin:0;height:36px"><button data-v="system" aria-label="System">Auto</button><button data-v="light">☀</button><button data-v="dark">☾</button></div></div>
+  <div class="set-row"><div>Vibration<small>Short buzz on moves and wins</small></div><div class="switch" id="hapticSw"></div></div>
+  <div class="set-row"><div>Show tips<small>"How to play" cards in each game</small></div><div class="switch" id="tipsSw"></div></div>
+  <div class="actions"><button class="btn text" data-close>Done</button></div>
+</div></div>
+
+<canvas id="confetti"></canvas>
+<div class="snack" id="snack"></div>
+
+<script>
+// ================= storage & settings =================
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("tt_"+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("tt_"+k, JSON.stringify(v)); }catch(e){} }
+};
+const S = Object.assign({theme:"system", haptic:true, tips:true, tipsSeen:{}}, store.get("settings", {}));
+const saveS = () => store.set("settings", S);
+const $ = id => document.getElementById(id);
+const fmt = s => Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
+const buzz = ms => { if(S.haptic && navigator.vibrate) try{ navigator.vibrate(ms); }catch(e){} };
+function snack(msg){ const s = $("snack"); s.textContent = msg; s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 2200); }
+
+const darkMQ = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(){
+  const dark = S.theme === "dark" || (S.theme === "system" && darkMQ.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name=theme-color]').content = dark ? "#131314" : "#F8FAFD";
+  $("themeLabel").textContent = {system:"System default", light:"Light", dark:"Dark"}[S.theme];
+  document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === S.theme));
+}
+darkMQ.addEventListener?.("change", applyTheme);
+applyTheme();
+
+// ================= navigation =================
+const stack = ["home"];
+function go(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  if(id !== stack[stack.length-1]) stack.push(id);
+  if(id === "home") renderHome();
+  if(id === "memory") Memory.open();
+  if(id === "ttt") TTT.open();
+  if(id === "g2048") G.open();
+  if(id !== "memory") Memory.pause();
+  try{ if(id !== "home") history.pushState({id}, ""); }catch(e){}
+}
+function back(){
+  if(stack.length <= 1) return;
+  stack.pop(); const id = stack[stack.length-1];
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  if(id === "home") renderHome();
+  Memory.pause();
+}
+addEventListener("popstate", () => { if(document.querySelector(".scrim.on")) closeAll(); else back(); });
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { try{ history.back(); }catch(e){ back(); } });
+
+function closeAll(){ document.querySelectorAll(".scrim").forEach(s => s.classList.remove("on")); }
+document.querySelectorAll(".scrim").forEach(s => s.addEventListener("click", e => { if(e.target === s && s.id === "settings") closeAll(); }));
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeAll);
+
+// dialog helper: actions = [{label, style, fn}]
+function dialog(icon, title, text, actions){
+  $("dlgIcon").textContent = icon; $("dlgTitle").textContent = title; $("dlgText").innerHTML = text;
+  const a = $("dlgActions"); a.innerHTML = "";
+  actions.forEach(x => { const b = document.createElement("button"); b.className = "btn " + (x.style || "text"); b.textContent = x.label;
+    b.onclick = () => { closeAll(); x.fn && x.fn(); }; a.appendChild(b); });
+  $("dlg").classList.add("on");
+}
+
+// settings dialog
+document.querySelector('[data-open="settings"]').onclick = () => {
+  $("hapticSw").classList.toggle("on", S.haptic); $("tipsSw").classList.toggle("on", S.tips); $("settings").classList.add("on");
+};
+document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => { S.theme = b.dataset.v; saveS(); applyTheme(); });
+$("hapticSw").onclick = () => { S.haptic = !S.haptic; $("hapticSw").classList.toggle("on", S.haptic); saveS(); };
+$("tipsSw").onclick = () => { S.tips = !S.tips; $("tipsSw").classList.toggle("on", S.tips); if(S.tips) S.tipsSeen = {}; saveS(); refreshTips(); };
+
+// tips (how to play)
+function refreshTips(){ document.querySelectorAll("[data-tip]").forEach(t => t.classList.toggle("hide", !S.tips || !!S.tipsSeen[t.dataset.tip])); }
+document.querySelectorAll("[data-tipclose]").forEach(b => b.onclick = () => { S.tipsSeen[b.closest("[data-tip]").dataset.tip] = true; saveS(); refreshTips(); });
+const HELP = {
+  memory: ["🃏","Memory Match","Tap a card to see its picture, then tap a second card.<br><br>If both pictures are the <b>same</b>, they stay open.<br>If not, they turn back over. Try to remember where they are!<br><br>Find every pair to win."],
+  ttt: ["✕","Tic-Tac-Toe","You are ✕. Tap any empty square.<br><br>Then ○ takes a turn.<br><br>Get <b>3 of your marks in a line</b> — across, down or corner to corner — to win."],
+  g2048: ["🔢","2048","<b>Swipe</b> in any direction (or use arrow keys). Every tile slides that way.<br><br>When two tiles with the <b>same number</b> touch, they join: 2+2 → 4, 4+4 → 8…<br><br>A new tile appears after each move. Reach <b>2048</b> to win. The game ends when the board is full."]
+};
+document.querySelectorAll("[data-help]").forEach(b => b.onclick = () => { const h = HELP[b.dataset.help]; dialog(h[0], h[1], h[2], [{label:"Got it", style:"filled"}]); });
+refreshTips();
+
+// ================= home =================
+function renderHome(){
+  const mb = store.get("memBest", {});
+  const mk = Object.keys(mb);
+  $("homeMem").textContent = mk.length ? "Best: " + (mb.easy ?? mb.medium ?? mb.hard) + " moves" : "Not played yet";
+  const t = store.get("tttScore", null);
+  $("homeTtt").textContent = t ? `Wins ${t.x} · Draws ${t.d} · Losses ${t.o}` : "Not played yet";
+  const g = store.get("g2048Best", 0);
+  $("home2048").textContent = g ? "Best score: " + g.toLocaleString() : "Not played yet";
+}
+renderHome();
+
+// ================= confetti =================
+function confetti(){
+  const cv = $("confetti"), cx = cv.getContext("2d"); cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ["#4285F4","#EA4335","#FBBC04","#34A853","#A142F4","#24C1E0"];
+  const p = Array.from({length:120}, () => ({x:innerWidth/2, y:innerHeight*.35, vx:(Math.random()-.5)*13, vy:-Math.random()*13-4,
+    s:5+Math.random()*6, r:Math.random()*6, vr:(Math.random()-.5)*.3, c:cols[Math.floor(Math.random()*cols.length)]}));
+  let t = 0;
+  (function f(){ cx.clearRect(0,0,cv.width,cv.height);
+    p.forEach(q => { q.vy += .33; q.x += q.vx; q.y += q.vy; q.r += q.vr; cx.save(); cx.translate(q.x,q.y); cx.rotate(q.r); cx.fillStyle = q.c; cx.fillRect(-q.s/2,-q.s/4,q.s,q.s/2); cx.restore(); });
+    if(++t < 140) requestAnimationFrame(f); else cx.clearRect(0,0,cv.width,cv.height); })();
+}
+
+// ================= MEMORY MATCH =================
+const Memory = (() => {
+  const EMOJI = ["🐶","🐱","🐼","🦊","🐸","🐵","🦁","🐷","🐰","🐨","🐯","🐮"];
+  const LEVELS = {easy:{cols:3, pairs:6}, medium:{cols:4, pairs:8}, hard:{cols:4, pairs:10}};
+  let level = store.get("memLevel", "easy"), deck = [], open = [], matched = 0, moves = 0, secs = 0, timer = null, lock = false, started = false;
+
+  function start(){
+    const L = LEVELS[level];
+    const pick = [...EMOJI].sort(() => Math.random() - .5).slice(0, L.pairs);
+    deck = [...pick, ...pick].sort(() => Math.random() - .5);
+    open = []; matched = 0; moves = 0; secs = 0; lock = false; started = false; stop();
+    const g = $("memGrid"); g.innerHTML = ""; g.style.gridTemplateColumns = `repeat(${L.cols},1fr)`;
+    fit();
+    deck.forEach((e, i) => {
+      const c = document.createElement("button"); c.className = "mcard"; c.setAttribute("aria-label", "Card");
+      c.innerHTML = `<div class="in"><div class="face back"></div><div class="face front">${e}</div></div>`;
+      c.onclick = () => flip(i, c); g.appendChild(c);
+    });
+    document.querySelectorAll("#memLevel button").forEach(b => b.classList.toggle("on", b.dataset.v === level));
+    hud();
+  }
+  function fit(){
+    const L = LEVELS[level], rows = L.pairs * 2 / L.cols, g = $("memGrid");
+    const avail = innerHeight - g.getBoundingClientRect().top - 24;
+    const byH = ((avail - (rows - 1) * 8) / rows) * 0.75 * L.cols + (L.cols - 1) * 8;
+    g.style.maxWidth = Math.max(220, Math.min(level === "easy" ? 330 : 400, byH)) + "px";
+  }
+  addEventListener("resize", () => { if($("memory").classList.contains("on")) fit(); });
+  function hud(){
+    $("memMoves").textContent = moves; $("memPairs").textContent = matched + "/" + LEVELS[level].pairs; $("memTime").textContent = fmt(secs);
+    const b = store.get("memBest", {})[level]; $("memBest").textContent = b ?? "–";
+  }
+  function stop(){ clearInterval(timer); timer = null; }
+  function run(){ stop(); timer = setInterval(() => { if(!document.hidden){ secs++; $("memTime").textContent = fmt(secs); } }, 1000); }
+  function flip(i, el){
+    if(lock || el.classList.contains("up") || el.classList.contains("done")) return;
+    if(!started){ started = true; run(); }
+    el.classList.add("up"); open.push([i, el]); buzz(8);
+    if(open.length < 2) return;
+    moves++; lock = true;
+    const [[a, ea], [b, eb]] = open;
+    if(deck[a] === deck[b]){
+      setTimeout(() => { ea.classList.add("done"); eb.classList.add("done"); ea.classList.remove("up"); eb.classList.remove("up");
+        open = []; lock = false; matched++; buzz(20); hud(); if(matched === LEVELS[level].pairs) win(); }, 300);
+    } else {
+      setTimeout(() => { ea.classList.remove("up"); eb.classList.remove("up"); open = []; lock = false; }, 800);
+    }
+    hud();
+  }
+  function win(){
+    stop(); buzz([30,40,30]);
+    const best = store.get("memBest", {}), prev = best[level], isBest = prev === undefined || moves < prev;
+    if(isBest){ best[level] = moves; store.set("memBest", best); }
+    hud();
+    setTimeout(() => { confetti(); dialog("🎉", "You found them all!",
+      `${moves} moves · ${fmt(secs)}${isBest ? "<br><b>New best score!</b>" : "<br>Best: " + prev + " moves"}`,
+      [{label:"Home", fn:() => history.back()}, {label:"Play again", style:"filled", fn:start}]); }, 500);
+  }
+  document.querySelectorAll("#memLevel button").forEach(b => b.onclick = () => { level = b.dataset.v; store.set("memLevel", level); start(); });
+  $("memNew").onclick = start;
+  return { open(){ start(); }, pause(){ stop(); } };
+})();
+
+// ================= TIC-TAC-TOE =================
+const TTT = (() => {
+  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let mode = store.get("tttMode", "easy"), b = [], turn = "X", over = false, firstX = true, busy = false, last = -1;
+  let score = store.get("tttScore", {x:0, d:0, o:0}), pvpScore = {x:0, d:0, o:0};
+  const SVGX = '<svg viewBox="0 0 100 100" class="mx"><line x1="22" y1="22" x2="78" y2="78"/><line x1="78" y1="22" x2="22" y2="78"/></svg>';
+  const SVGO = '<svg viewBox="0 0 100 100" class="mo"><circle cx="50" cy="50" r="30"/></svg>';
+  const winner = s => { for(const l of LINES) if(s[l[0]] && s[l[0]] === s[l[1]] && s[l[0]] === s[l[2]]) return {p:s[l[0]], line:l}; return s.every(Boolean) ? {p:"D"} : null; };
+
+  function minimax(s, player){ // returns [score, move]; O = phone maximises
+    const w = winner(s);
+    if(w) return [w.p === "O" ? 10 : w.p === "X" ? -10 : 0, -1];
+    let best = player === "O" ? [-99,-1] : [99,-1];
+    for(let i = 0; i < 9; i++) if(!s[i]){
+      s[i] = player; const [sc] = minimax(s, player === "O" ? "X" : "O"); s[i] = null;
+      const adj = sc > 0 ? sc - 1 : sc < 0 ? sc + 1 : 0; // prefer faster wins
+      if(player === "O" ? adj > best[0] : adj < best[0]) best = [adj, i];
+    }
+    return best;
+  }
+  function phoneMove(){
+    const free = b.map((v,i) => v ? -1 : i).filter(i => i >= 0);
+    if(mode === "hard") return minimax([...b], "O")[1];
+    // easy: win if possible, block sometimes, otherwise random
+    for(const p of ["O","X"]) for(const i of free){ const s = [...b]; s[i] = p; const w = winner(s); if(w && w.p === p && (p === "O" || Math.random() < .5)) return i; }
+    return free[Math.floor(Math.random() * free.length)];
+  }
+  function newRound(){
+    b = Array(9).fill(null); over = false; busy = false; last = -1;
+    turn = firstX ? "X" : "O"; firstX = !firstX;
+    render(); $("tttAgain").style.visibility = "hidden";
+    if(mode !== "pvp" && turn === "O"){ busy = true; status(); setTimeout(() => { place(phoneMove()); busy = false; }, 450); }
+  }
+  function place(i){
+    if(over || b[i]) return;
+    b[i] = turn; last = i; buzz(10);
+    const w = winner(b);
+    if(w){ end(w); } else { turn = turn === "X" ? "O" : "X"; }
+    render();
+  }
+  function end(w){
+    over = true;
+    const sc = mode === "pvp" ? pvpScore : score;
+    if(w.p === "X") sc.x++; else if(w.p === "O") sc.o++; else sc.d++;
+    if(mode !== "pvp") store.set("tttScore", score);
+    $("tttAgain").style.visibility = "visible";
+    if(w.p === "X" || (mode === "pvp" && w.p === "O")){ buzz([30,40,30]); confetti(); }
+  }
+  function status(){
+    const s = $("tttStatus"), w = over ? winner(b) : null;
+    const name = p => mode === "pvp" ? (p === "X" ? "Player ✕" : "Player ○") : (p === "X" ? "You" : "Phone");
+    if(w) s.innerHTML = w.p === "D" ? "<b>It's a draw!</b>" : `<b>${name(w.p)} ${mode !== "pvp" && w.p === "X" ? "win" : "wins"}!</b>${mode !== "pvp" && w.p === "O" ? " Try again 💪" : " 🎉"}`;
+    else s.innerHTML = mode !== "pvp" ? (turn === "O" ? "Phone is thinking…" : "<b>Your turn</b> (✕)") : `<b>${name(turn)}</b>'s turn`;
+  }
+  function render(){
+    const g = $("tttGrid"), w = over ? winner(b) : null;
+    g.innerHTML = "";
+    b.forEach((v, i) => {
+      const c = document.createElement("button");
+      c.setAttribute("aria-label", v ? v : "Empty square " + (i+1));
+      if(v) c.innerHTML = (v === "X" ? SVGX : SVGO).replace('class="m', i === last ? 'class="m' : 'class="still m');
+      if(w && w.line && w.line.includes(i)) c.classList.add("win");
+      c.disabled = !!v || over;
+      c.onclick = () => {
+        if(busy || over || b[i]) return;
+        if(mode !== "pvp" && turn !== "X") return;
+        place(i);
+        if(mode !== "pvp" && !over){ busy = true; status(); setTimeout(() => { place(phoneMove()); busy = false; status(); }, 450); }
+      };
+      g.appendChild(c);
+    });
+    const sc = mode === "pvp" ? pvpScore : score;
+    $("tttX").textContent = sc.x; $("tttD").textContent = sc.d; $("tttO").textContent = sc.o;
+    $("tttLabelX").textContent = mode === "pvp" ? "Player ✕" : "You (✕)";
+    $("tttLabelO").textContent = mode === "pvp" ? "Player ○" : "Phone (○)";
+    status();
+  }
+  document.querySelectorAll("#tttMode button").forEach(x => x.onclick = () => { mode = x.dataset.v; store.set("tttMode", mode); setSeg(); firstX = true; newRound(); });
+  const setSeg = () => document.querySelectorAll("#tttMode button").forEach(x => x.classList.toggle("on", x.dataset.v === mode));
+  $("tttNew").onclick = newRound; $("tttAgain").onclick = newRound;
+  return { open(){ setSeg(); firstX = true; newRound(); } };
+})();
+
+// ================= 2048 =================
+const G = (() => {
+  const N = 4;
+  let grid, score, best = store.get("g2048Best", 0), prev = null, won = false, keepGoing = false, ids = 0;
+  const COLORS = { // [bg, fg]
+    2:["#E8F0FE","#174EA6"], 4:["#D2E3FC","#174EA6"], 8:["#AECBFA","#0B3D91"], 16:["#8AB4F8","#0B3D91"],
+    32:["#669DF6","#fff"], 64:["#4285F4","#fff"], 128:["#81C995","#0D3B1E"], 256:["#5BB974","#fff"],
+    512:["#34A853","#fff"], 1024:["#FDD663","#3C2A00"], 2048:["#FBBC04","#3C2A00"], big:["#EA4335","#fff"]
+  };
+  function empty(){ const e = []; grid.forEach((r,i) => r.forEach((c,j) => { if(!c) e.push([i,j]); })); return e; }
+  function add(){ const e = empty(); if(!e.length) return; const [i,j] = e[Math.floor(Math.random()*e.length)]; grid[i][j] = {v: Math.random() < .9 ? 2 : 4, id: ++ids, isNew:true}; }
+  function start(){
+    grid = Array.from({length:N}, () => Array(N).fill(null)); score = 0; prev = null; won = false; keepGoing = false;
+    add(); add(); render(); save();
+  }
+  function save(){ store.set("g2048State", {grid: grid.map(r => r.map(c => c ? c.v : 0)), score, won, keepGoing}); }
+  function load(){
+    const s = store.get("g2048State", null); if(!s) return false;
+    grid = s.grid.map(r => r.map(v => v ? {v, id: ++ids} : null)); score = s.score; won = s.won; keepGoing = s.keepGoing; prev = null;
+    if(!empty().length && !canMove()) return false;
+    return true;
+  }
+  function slide(row){ // slide toward index 0
+    const t = row.filter(Boolean); const out = []; let gain = 0;
+    for(let i = 0; i < t.length; i++){
+      if(t[i+1] && t[i].v === t[i+1].v){ const v = t[i].v * 2; out.push({v, id: ++ids, merged:true}); gain += v; i++; }
+      else out.push({v:t[i].v, id:t[i].id});
+    }
+    while(out.length < N) out.push(null);
+    return [out, gain];
+  }
+  function move(dir){ // 0 left, 1 right, 2 up, 3 down
+    const snapshot = JSON.stringify(grid.map(r => r.map(c => c ? c.v : 0)));
+    const old = {grid: grid.map(r => r.map(c => c ? {v:c.v, id:c.id} : null)), score};
+    let gain = 0;
+    for(let k = 0; k < N; k++){
+      let line = [];
+      for(let m = 0; m < N; m++){ const [i,j] = dir < 2 ? [k, dir === 0 ? m : N-1-m] : [dir === 2 ? m : N-1-m, k]; line.push(grid[i][j]); }
+      const [res, g] = slide(line); gain += g;
+      for(let m = 0; m < N; m++){ const [i,j] = dir < 2 ? [k, dir === 0 ? m : N-1-m] : [dir === 2 ? m : N-1-m, k]; grid[i][j] = res[m]; }
+    }
+    if(JSON.stringify(grid.map(r => r.map(c => c ? c.v : 0))) === snapshot) return;
+    prev = old; score += gain; if(score > best){ best = score; store.set("g2048Best", best); }
+    buzz(gain ? 12 : 5);
+    add(); render(); save();
+    if(!won && grid.some(r => r.some(c => c && c.v >= 2048))){
+      won = true; save(); confetti(); buzz([30,40,30]);
+      dialog("🏆", "You made 2048!", "Amazing! Keep going for a higher score?", [{label:"New game", fn:start}, {label:"Keep going", style:"filled", fn:() => { keepGoing = true; save(); }}]);
+    } else if(!empty().length && !canMove()){
+      setTimeout(() => dialog("🧩", "No more moves", `Your score: <b>${score.toLocaleString()}</b><br>Best: ${best.toLocaleString()}`,
+        [{label:"Undo", fn:undo}, {label:"New game", style:"filled", fn:start}]), 300);
+    }
+  }
+  function canMove(){
+    for(let i = 0; i < N; i++) for(let j = 0; j < N; j++){
+      const v = grid[i][j] && grid[i][j].v;
+      if(!v) return true;
+      if(j < N-1 && grid[i][j+1] && grid[i][j+1].v === v) return true;
+      if(i < N-1 && grid[i+1][j] && grid[i+1][j].v === v) return true;
+    }
+    return false;
+  }
+  function undo(){ if(!prev){ snack("Nothing to undo"); return; } grid = prev.grid; score = prev.score; prev = null; render(); save(); }
+  function render(){
+    const bg = $("gBg"); if(!bg.children.length) for(let k = 0; k < N*N; k++) bg.appendChild(document.createElement("div"));
+    const t = $("gTiles"); t.innerHTML = "";
+    const size = $("gBoard").clientWidth || 300;
+    grid.forEach((r,i) => r.forEach((c,j) => {
+      if(!c) return;
+      const d = document.createElement("div"); const col = COLORS[c.v] || COLORS.big;
+      d.className = "tile" + (c.isNew ? " new" : "") + (c.merged ? " merged" : "");
+      d.style.gridRow = i+1; d.style.gridColumn = j+1; d.style.background = col[0]; d.style.color = col[1];
+      const digits = String(c.v).length; d.style.fontSize = Math.round(size / (digits <= 2 ? 9 : digits === 3 ? 11 : 13.5)) + "px";
+      d.textContent = c.v; t.appendChild(d);
+      delete c.isNew; delete c.merged;
+    }));
+    $("gScore").textContent = score.toLocaleString(); $("gBest").textContent = best.toLocaleString();
+    $("g2048Undo").style.opacity = prev ? 1 : .38;
+  }
+  // input: swipe + keys
+  (function(){
+    const el = $("gBoard"); let sx = null, sy = null;
+    el.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointerup", e => {
+      if(sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+      if(Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 1) : (dy < 0 ? 2 : 3));
+    });
+    addEventListener("keydown", e => {
+      if(!$("g2048").classList.contains("on") || document.querySelector(".scrim.on")) return;
+      const k = {ArrowLeft:0, ArrowRight:1, ArrowUp:2, ArrowDown:3}[e.key]; if(k !== undefined){ e.preventDefault(); move(k); }
+    });
+  })();
+  $("g2048New").onclick = () => { if(score > 0) dialog("🔄", "Start a new game?", "Your current game will be lost.", [{label:"Cancel"}, {label:"New game", style:"filled", fn:start}]); else start(); };
+  $("g2048Undo").onclick = undo;
+  addEventListener("resize", () => { if(grid) render(); });
+  return { open(){ if(!grid && !load()) start(); else render(); } };
+})();
+</script>
+</body>
+</html>
