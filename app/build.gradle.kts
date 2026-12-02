@@ -8,13 +8,13 @@ plugins {
 }
 
 android {
-    namespace = "com.official.tinytrio"
+    namespace = "com.tinytrio.games"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.official.tinytrio"
+        applicationId = "com.tinytrio.games"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
