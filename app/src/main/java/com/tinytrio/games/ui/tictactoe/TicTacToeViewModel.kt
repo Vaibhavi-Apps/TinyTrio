@@ -2,6 +2,7 @@ package com.tinytrio.games.ui.tictactoe
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tinytrio.games.data.ProgressRepository
 import com.tinytrio.games.data.ScoreRepository
 import com.tinytrio.games.data.Settings
 import com.tinytrio.games.data.SettingsRepository
@@ -12,6 +13,8 @@ import com.tinytrio.games.domain.TicTacToeAi
 import com.tinytrio.games.domain.TicTacToeGame
 import com.tinytrio.games.ui.common.GameEvent
 import com.tinytrio.games.ui.common.Haptics
+import com.tinytrio.games.ui.common.Sfx
+import com.tinytrio.games.ui.common.SoundPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +33,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 enum class TttMode(val label: String) {
-    Easy("vs Phone · Easy"), Hard("vs Phone · Hard"), TwoPlayers("2 Players");
+    Easy("Easy"), Hard("Hard"), TwoPlayers("2 Players");
 
     val vsPhone get() = this != TwoPlayers
 }
@@ -44,12 +47,24 @@ data class TttUiState(
     val busy: Boolean = false,
     val score: TttScore = TttScore(),
     val confettiBurst: Int = 0,
-)
+    /** Shown in the result dialog once a round has finished. */
+    val result: GameResult? = null,
+    /** Stars earned by this round (only for beating the bot). */
+    val starsEarned: Int = 0,
+    val showResult: Boolean = false,
+) {
+    /** Undo is possible: moves to take back, round still going, phone not busy. Against the bot you need to have moved. */
+    val canUndo: Boolean
+        get() = !busy && !game.isOver && game.moves.isNotEmpty() &&
+            (!mode.vsPhone || game.moves.any { game.board[it] == Mark.X })
+}
 
 @HiltViewModel
 class TicTacToeViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val scoreRepo: ScoreRepository,
+    private val progressRepo: ProgressRepository,
+    private val sounds: SoundPlayer,
 ) : ViewModel() {
 
     private val core = MutableStateFlow(TttUiState())
@@ -69,6 +84,7 @@ class TicTacToeViewModel @Inject constructor(
 
     private var firstX = true
     private var aiJob: Job? = null
+    private var resultJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -88,10 +104,12 @@ class TicTacToeViewModel @Inject constructor(
 
     /** Starts a round; the starting player alternates each round. */
     fun newRound() {
-        aiJob?.cancel()
+        aiJob?.cancel(); resultJob?.cancel()
         val turn = if (firstX) Mark.X else Mark.O
         firstX = !firstX
-        core.update { it.copy(game = TicTacToeGame(turn = turn), lastMove = -1, busy = false) }
+        core.update {
+            it.copy(game = TicTacToeGame(turn = turn), lastMove = -1, busy = false, result = null, starsEarned = 0, showResult = false)
+        }
         if (core.value.mode.vsPhone && turn == Mark.O) phoneMove()
     }
 
@@ -103,10 +121,17 @@ class TicTacToeViewModel @Inject constructor(
         if (s.mode.vsPhone && !core.value.game.isOver) phoneMove()
     }
 
+    /** Take back your last move and the phone's reply (2 Players: just the last move). */
+    fun undo() {
+        val s = core.value
+        if (!s.canUndo) return
+        core.update { it.copy(game = s.game.undo(s.mode.vsPhone), lastMove = -1) }
+    }
+
     private fun phoneMove() {
         core.update { it.copy(busy = true) }
         aiJob = viewModelScope.launch {
-            delay(450)
+            delay(500)
             val s = core.value
             val move = withContext(Dispatchers.Default) {
                 if (s.mode == TttMode.Hard) TicTacToeAi.hardMove(s.game, Mark.O) else TicTacToeAi.easyMove(s.game, Mark.O)
@@ -121,11 +146,16 @@ class TicTacToeViewModel @Inject constructor(
         if (next === core.value.game) return
         core.update { it.copy(game = next, lastMove = i) }
         buzz(longArrayOf(10))
+        sounds.play(Sfx.Tap)
         next.result?.let { finish(it) }
     }
 
     private fun finish(result: GameResult) {
-        val pvp = !core.value.mode.vsPhone
+        val mode = core.value.mode
+        val pvp = !mode.vsPhone
+        val youWin = !pvp && result is GameResult.Win && result.mark == Mark.X
+        val pvpWin = pvp && result is GameResult.Win
+        val stars = if (youWin) (if (mode == TttMode.Hard) 3 else 1) else 0
         if (pvp) {
             pvpScore.update {
                 when {
@@ -135,14 +165,29 @@ class TicTacToeViewModel @Inject constructor(
                 }
             }
         } else {
-            viewModelScope.launch { scoreRepo.addTttResult(result) }
+            viewModelScope.launch {
+                scoreRepo.addTttResult(result)
+                if (youWin) {
+                    progressRepo.addStars(stars)
+                    if (mode == TttMode.Easy) progressRepo.dailyEvent("tttwin")
+                }
+            }
         }
-        val celebrate = result is GameResult.Win && (result.mark == Mark.X || pvp)
-        if (celebrate) {
-            buzz(Haptics.WIN)
-            core.update { it.copy(confettiBurst = it.confettiBurst + 1) }
+        core.update { it.copy(result = result, starsEarned = stars) }
+        // Like the HTML: the dialog (and confetti) come a moment after the last move.
+        resultJob = viewModelScope.launch {
+            delay(650)
+            if (youWin || pvpWin) {
+                buzz(Haptics.WIN)
+                sounds.play(Sfx.Win)
+                core.update { it.copy(confettiBurst = it.confettiBurst + 1) }
+            }
+            if (!(youWin || pvpWin) && !pvp && result is GameResult.Win) sounds.play(Sfx.Lose)
+            core.update { it.copy(showResult = true) }
         }
     }
+
+    fun dismissResult() { core.update { it.copy(showResult = false) } }
 
     fun dismissTip() { viewModelScope.launch { settingsRepo.markTipSeen(TIP_KEY) } }
 

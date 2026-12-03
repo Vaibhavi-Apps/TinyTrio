@@ -54,6 +54,40 @@ class TicTacToeTest {
         assertEquals(GameResult.Win(Mark.X, listOf(0, 4, 8)), g.result)
     }
 
+    // ---------- Undo ----------
+
+    @Test fun undoVsBotRemovesYourMoveAndTheReply() {
+        val g = play(4, 0) // X centre, bot O corner
+        val u = g.undo(vsBot = true)
+        assertEquals(TicTacToeGame(), u)
+    }
+
+    @Test fun undoVsBotNeedsAnXMove() {
+        val g = TicTacToeGame(turn = Mark.O).play(0) // the bot opened, you have not moved
+        assertSame(g, g.undo(vsBot = true))
+        val fresh = TicTacToeGame()
+        assertSame(fresh, fresh.undo(vsBot = true))
+    }
+
+    @Test fun undoVsBotWhenBotOpenedKeepsItsOpeningMove() {
+        val g = TicTacToeGame(turn = Mark.O).play(0).play(4).play(8) // O opens, X, O
+        val u = g.undo(vsBot = true)
+        assertEquals(listOf(0), u.moves); assertEquals(Mark.O, u.board[0]); assertNull(u.board[4]); assertNull(u.board[8])
+        assertEquals(Mark.X, u.turn)
+    }
+
+    @Test fun undoTwoPlayersRemovesOneMoveAndThatPlayerGoesAgain() {
+        val g = play(0, 1, 2)
+        val u = g.undo(vsBot = false)
+        assertEquals(listOf(0, 1), u.moves); assertNull(u.board[2]); assertEquals(Mark.X, u.turn)
+        assertEquals(Mark.O, u.undo(vsBot = false).turn)
+    }
+
+    @Test fun cannotUndoAfterTheRoundIsOver() {
+        val g = play(0, 3, 1, 4, 2)
+        assertSame(g, g.undo(vsBot = false)); assertSame(g, g.undo(vsBot = true))
+    }
+
     // ---------- AI ----------
 
     /** Human (humanMark) tries every move; the AI answers. Returns the number of finished games; fails if the human ever wins. */

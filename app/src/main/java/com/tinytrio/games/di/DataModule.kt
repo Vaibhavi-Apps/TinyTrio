@@ -2,6 +2,8 @@ package com.tinytrio.games.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import com.tinytrio.games.data.DayProvider
+import com.tinytrio.games.data.SystemDayProvider
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.Module
@@ -20,4 +22,8 @@ object DataModule {
     @Singleton
     fun providePreferences(@ApplicationContext context: Context): DataStore<Preferences> =
         context.dataStore
+
+    @Provides
+    @Singleton
+    fun provideDayProvider(): DayProvider = SystemDayProvider
 }

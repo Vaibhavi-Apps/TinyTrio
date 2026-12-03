@@ -2,46 +2,34 @@ package com.tinytrio.games.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light — from the HTML :root variables
-val LightPrimary = Color(0xFF0B57D0)
-val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = Color(0xFFD3E3FD)
-val LightOnPrimaryContainer = Color(0xFF041E49)
-val LightSecondaryContainer = Color(0xFFC2E7FF)
-val LightOnSecondaryContainer = Color(0xFF001D35)
-val LightTertiary = Color(0xFF146C2E)
-val LightTertiaryContainer = Color(0xFFC4EED0)
-val LightOnTertiaryContainer = Color(0xFF072711)
-val LightError = Color(0xFFB3261E)
-val LightErrorContainer = Color(0xFFF9DEDC)
-val LightOnErrorContainer = Color(0xFF410E0B)
-val LightSurface = Color(0xFFF8FAFD)
-val LightSurfaceLow = Color(0xFFF0F4F9)
-val LightSurfaceMid = Color(0xFFE9EEF6)
-val LightSurfaceHigh = Color(0xFFDDE3EA)
-val LightOnSurface = Color(0xFF1F1F1F)
-val LightOnSurfaceVariant = Color(0xFF444746)
-val LightOutline = Color(0xFF747775)
-val LightOutlineVariant = Color(0xFFC4C7C5)
+/** "Night Arcade" palette — copied from the :root variables in tiny_trio.html. */
+object NightArcade {
+    val Bg = Color(0xFF15163A)
+    val BgDeep = Color(0xFF0E0F2A)
+    val Surface = Color(0xFF24265A)
+    val Surface2 = Color(0xFF2F3172)
+    val Bar = Color(0xFF1C1D47)
+    val Line = Color(0xFF2C2E66)
+    val Text = Color(0xFFFFFFFF)
+    val Muted = Color(0xFFA9ACE0)
 
-// Dark
-val DarkPrimary = Color(0xFFA8C7FA)
-val DarkOnPrimary = Color(0xFF062E6F)
-val DarkPrimaryContainer = Color(0xFF0842A0)
-val DarkOnPrimaryContainer = Color(0xFFD3E3FD)
-val DarkSecondaryContainer = Color(0xFF004A77)
-val DarkOnSecondaryContainer = Color(0xFFC2E7FF)
-val DarkTertiary = Color(0xFF6DD58C)
-val DarkTertiaryContainer = Color(0xFF0F5223)
-val DarkOnTertiaryContainer = Color(0xFFC4EED0)
-val DarkError = Color(0xFFF2B8B5)
-val DarkErrorContainer = Color(0xFF8C1D18)
-val DarkOnErrorContainer = Color(0xFFF9DEDC)
-val DarkSurface = Color(0xFF131314)
-val DarkSurfaceLow = Color(0xFF1B1B1C)
-val DarkSurfaceMid = Color(0xFF1E1F20)
-val DarkSurfaceHigh = Color(0xFF282A2C)
-val DarkOnSurface = Color(0xFFE3E3E3)
-val DarkOnSurfaceVariant = Color(0xFFC4C7C5)
-val DarkOutline = Color(0xFF8E918F)
-val DarkOutlineVariant = Color(0xFF444746)
+    val Indigo = Color(0xFF5B5FEF)
+    val IndigoDk = Color(0xFF3B3FC0)
+    val IndigoLt = Color(0xFF8E91FF)
+
+    val Coral = Color(0xFFFF6B5B)
+    val CoralDk = Color(0xFFD2483A)
+
+    val Teal = Color(0xFF14B89A)
+    val TealDk = Color(0xFF0C8A73)
+
+    val Amber = Color(0xFFFFB938)
+    val AmberDk = Color(0xFFD9921A)
+    val AmberInk = Color(0xFF2A1E00)
+
+    // Other literals used by the HTML
+    val TabSelected = Color(0xFF2E3080)
+    val SheetShadow = Color(0xFF0A0B22)
+    val Scrim = Color(0xD1_0A0B22) // rgba(10,11,34,.82)
+    val CoralLt = Color(0xFFFF9A8F)
+}

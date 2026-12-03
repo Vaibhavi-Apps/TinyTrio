@@ -1,90 +1,43 @@
 package com.tinytrio.games.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import com.tinytrio.games.data.ThemeMode
 
-private val LightColors: ColorScheme = lightColorScheme(
-    primary = LightPrimary,
-    onPrimary = LightOnPrimary,
-    primaryContainer = LightPrimaryContainer,
-    onPrimaryContainer = LightOnPrimaryContainer,
-    secondaryContainer = LightSecondaryContainer,
-    onSecondaryContainer = LightOnSecondaryContainer,
-    tertiary = LightTertiary,
-    tertiaryContainer = LightTertiaryContainer,
-    onTertiaryContainer = LightOnTertiaryContainer,
-    error = LightError,
-    errorContainer = LightErrorContainer,
-    onErrorContainer = LightOnErrorContainer,
-    background = LightSurface,
-    surface = LightSurface,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = LightSurfaceLow,
-    surfaceContainer = LightSurfaceMid,
-    surfaceContainerHigh = LightSurfaceLow,
-    surfaceContainerHighest = LightSurfaceHigh,
-    onBackground = LightOnSurface,
-    onSurface = LightOnSurface,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    outline = LightOutline,
-    outlineVariant = LightOutlineVariant,
+private val NightColors = darkColorScheme(
+    primary = NightArcade.Indigo,
+    onPrimary = NightArcade.Text,
+    primaryContainer = NightArcade.IndigoDk,
+    onPrimaryContainer = NightArcade.Text,
+    secondary = NightArcade.Coral,
+    onSecondary = NightArcade.Text,
+    secondaryContainer = NightArcade.CoralDk,
+    onSecondaryContainer = NightArcade.Text,
+    tertiary = NightArcade.Teal,
+    onTertiary = NightArcade.Text,
+    tertiaryContainer = NightArcade.TealDk,
+    onTertiaryContainer = NightArcade.Text,
+    error = NightArcade.Coral,
+    onError = NightArcade.Text,
+    errorContainer = NightArcade.CoralDk,
+    onErrorContainer = NightArcade.Text,
+    background = NightArcade.Bg,
+    onBackground = NightArcade.Text,
+    surface = NightArcade.Bg,
+    onSurface = NightArcade.Text,
+    surfaceVariant = NightArcade.Surface,
+    onSurfaceVariant = NightArcade.Muted,
+    surfaceContainerLowest = NightArcade.BgDeep,
+    surfaceContainerLow = NightArcade.Surface,
+    surfaceContainer = NightArcade.Surface,
+    surfaceContainerHigh = NightArcade.Surface2,
+    surfaceContainerHighest = NightArcade.Surface2,
+    outline = NightArcade.Muted,
+    outlineVariant = NightArcade.Line,
 )
 
-private val DarkColors: ColorScheme = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkOnPrimary,
-    primaryContainer = DarkPrimaryContainer,
-    onPrimaryContainer = DarkOnPrimaryContainer,
-    secondaryContainer = DarkSecondaryContainer,
-    onSecondaryContainer = DarkOnSecondaryContainer,
-    tertiary = DarkTertiary,
-    tertiaryContainer = DarkTertiaryContainer,
-    onTertiaryContainer = DarkOnTertiaryContainer,
-    error = DarkError,
-    errorContainer = DarkErrorContainer,
-    onErrorContainer = DarkOnErrorContainer,
-    background = DarkSurface,
-    surface = DarkSurface,
-    surfaceContainerLowest = DarkSurfaceMid,
-    surfaceContainerLow = DarkSurfaceLow,
-    surfaceContainer = DarkSurfaceMid,
-    surfaceContainerHigh = DarkSurfaceHigh,
-    surfaceContainerHighest = DarkSurfaceHigh,
-    onBackground = DarkOnSurface,
-    onSurface = DarkOnSurface,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
-)
-
+/** Always dark, never dynamic colour: the "Night Arcade" look is the brand. */
 @Composable
-fun TinyTrioTheme(
-    themeMode: ThemeMode = ThemeMode.System,
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    val dark = when (themeMode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Light -> false
-        ThemeMode.Dark -> true
-    }
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        dark -> DarkColors
-        else -> LightColors
-    }
-    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+fun TinyTrioTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = NightColors, typography = Typography, content = content)
 }

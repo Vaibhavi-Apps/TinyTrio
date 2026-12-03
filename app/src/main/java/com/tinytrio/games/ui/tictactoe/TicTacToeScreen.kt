@@ -1,39 +1,25 @@
 package com.tinytrio.games.ui.tictactoe
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,29 +40,49 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tinytrio.games.domain.GameResult
 import com.tinytrio.games.domain.Mark
-import com.tinytrio.games.ui.common.AppIcons
+import com.tinytrio.games.ui.common.ArcadeIcons
 import com.tinytrio.games.ui.common.ConfettiOverlay
-import com.tinytrio.games.ui.common.EmojiDialog
 import com.tinytrio.games.ui.common.GameEvent
 import com.tinytrio.games.ui.common.GamePanes
 import com.tinytrio.games.ui.common.Haptics
-import com.tinytrio.games.ui.common.Stat
-import com.tinytrio.games.ui.common.TipCard
+import com.tinytrio.games.ui.components.ArcadeScreen
+import com.tinytrio.games.ui.components.ArcadeTipCard
+import com.tinytrio.games.ui.components.Buddy
+import com.tinytrio.games.ui.components.ChunkyButton
+import com.tinytrio.games.ui.components.ChunkySurface
+import com.tinytrio.games.ui.components.MascotStyle
+import com.tinytrio.games.ui.components.ResultDialog
+import com.tinytrio.games.ui.components.ResultStat
+import com.tinytrio.games.ui.components.SegmentedSelector
+import com.tinytrio.games.ui.components.TopBar
+import com.tinytrio.games.ui.components.TopBarTitle
+import com.tinytrio.games.ui.theme.Fredoka
+import com.tinytrio.games.ui.theme.Nunito
+import com.tinytrio.games.ui.theme.NightArcade as C
 
-private const val TIP = "**How to play:** Take turns tapping a square. The first to get **3 in a row** (across, down or diagonal) wins."
-private const val HELP = "You are ✕. Tap any empty square.\n\nThen ○ takes a turn.\n\nGet **3 of your marks in a line** — across, down or corner to corner — to win."
+private const val HELP = "You are X. Tap an empty square, then the other player goes.\n" +
+    "Get 3 in a row — across, down or corner to corner — to win."
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val XColor = C.Indigo
+private val OColor = C.Coral
+private val XLight = Color(0xFF8E91FF)
+private val OLight = Color(0xFFFF9A8F)
+private val WinFill = Color(0xFFFFE9B8)
+private val CellShadow = Color(0xFF1A1B4A)
+private val FilledShadow = Color(0xFFB9BBE8)
+
 @Composable
 fun TicTacToeScreen(onBack: () -> Unit, viewModel: TicTacToeViewModel = hiltViewModel()) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -88,61 +93,60 @@ fun TicTacToeScreen(onBack: () -> Unit, viewModel: TicTacToeViewModel = hiltView
     LaunchedEffect(Unit) {
         viewModel.events.collect { e -> if (e is GameEvent.Buzz) haptics.buzz(*e.pattern) }
     }
-    val pvp = !ui.mode.vsPhone
 
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("Tic-Tac-Toe") },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                    actions = {
-                        IconButton(onClick = { showHelp = true }) { Icon(AppIcons.Help, "How to play") }
-                        IconButton(onClick = viewModel::newRound) { Icon(Icons.Filled.Refresh, "New round") }
-                    },
-                )
-            },
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+    ArcadeScreen {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(onBack = onBack, onHelp = { showHelp = true }) {
+                TopBarTitle("Tic-Tac-Toe", "3 in a row wins", subtitleColor = OLight)
+            }
+            Box(Modifier.weight(1f)) {
                 GamePanes(
                     header = {
                         if (settings.tips && TicTacToeViewModel.TIP_KEY !in settings.tipsSeen) {
-                            TipCard(TIP, onClose = viewModel::dismissTip)
+                            ArcadeTipCard(
+                                "How to play:",
+                                "take turns tapping a square. The first to get 3 in a row (across, down or diagonal) wins.",
+                                onClose = viewModel::dismissTip,
+                            )
                         }
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            TttMode.entries.forEachIndexed { i, mode ->
-                                SegmentedButton(
-                                    selected = mode == ui.mode,
-                                    onClick = { viewModel.selectMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, TttMode.entries.size),
-                                ) { Text(mode.label, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 16.sp) }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Stat(if (pvp) "Player ✕" else "You (✕)", "${ui.score.wins}", Modifier.weight(1f))
-                            Stat("Draws", "${ui.score.draws}", Modifier.weight(1f))
-                            Stat(if (pvp) "Player ○" else "Phone (○)", "${ui.score.losses}", Modifier.weight(1f))
-                        }
+                        SegmentedSelector(
+                            options = TttMode.entries.map { it.label },
+                            selectedIndex = ui.mode.ordinal,
+                            onSelect = { viewModel.selectMode(TttMode.entries[it]) },
+                            selectedColor = C.Coral, selectedShadow = C.CoralDk,
+                        )
+                        Scoreboard(ui)
                     },
                     board = { pane ->
-                        // Leave room for the status line (above) and the Play again button (below).
-                        val boardSize = minOf(360.dp, pane.width, pane.height - 120.dp).coerceAtLeast(if (pane.landscape) 160.dp else 240.dp)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Leave room for the turn message, draws line and the buttons around the board.
+                        val boardSize = minOf(400.dp, pane.width, pane.height - 190.dp)
+                            .coerceAtLeast(if (pane.landscape) 160.dp else 240.dp)
+                        Column(Modifier.width(boardSize), horizontalAlignment = Alignment.CenterHorizontally) {
+                            TurnMessage(ui)
+                            Board(ui, onClick = viewModel::onCellClick)
                             Text(
-                                statusText(ui),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp).height(24.dp),
-                                maxLines = 1,
+                                "Draws: ${ui.score.draws}", color = C.Muted,
+                                modifier = Modifier.padding(top = 12.dp),
+                                style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 13.sp),
                             )
-                            Board(ui, boardSize, onClick = viewModel::onCellClick)
-                            FilledTonalButton(
-                                onClick = viewModel::newRound,
-                                enabled = ui.game.isOver,
-                                modifier = Modifier.padding(top = 16.dp).alpha(if (ui.game.isOver) 1f else 0f),
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
-                                Text("Play again", Modifier.padding(start = 8.dp))
+                                ChunkyButton(
+                                    onClick = viewModel::undo, color = C.Surface, shadowColor = C.BgDeep,
+                                    enabled = ui.canUndo, modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(ArcadeIcons.Undo, null, Modifier.size(18.dp))
+                                    Text("Undo")
+                                }
+                                ChunkyButton(
+                                    onClick = viewModel::newRound, color = C.Coral, shadowColor = C.CoralDk,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(ArcadeIcons.Restart, null, Modifier.size(18.dp))
+                                    Text("New round")
+                                }
                             }
                         }
                     },
@@ -153,48 +157,141 @@ fun TicTacToeScreen(onBack: () -> Unit, viewModel: TicTacToeViewModel = hiltView
     }
 
     if (showHelp) {
-        EmojiDialog("✕", "Tic-Tac-Toe", HELP, confirmLabel = "Got it", onConfirm = { showHelp = false },
-            onDismissRequest = { showHelp = false })
+        ResultDialog(
+            title = "Tic-Tac-Toe", text = HELP, stars = null, stats = emptyList(),
+            mainLabel = "Got it", onMain = { showHelp = false }, secondary = emptyList(), mainArrow = false,
+            mascot = MascotStyle.Draw, mainColor = C.Indigo, mainShadow = C.IndigoDk,
+        )
+    }
+    val result = ui.result
+    if (ui.showResult && result != null) {
+        RoundResultDialog(
+            ui = ui, result = result,
+            onPlayAgain = viewModel::newRound,
+            onHome = { viewModel.dismissResult(); onBack() },
+        )
     }
 }
 
-/** Same wording as the HTML's status line. */
+/** The result sheet: "You win!" / "Bot wins!" / "It's a draw!" (or the 2-player wording). */
 @Composable
-private fun statusText(ui: TttUiState): AnnotatedString {
+private fun RoundResultDialog(ui: TttUiState, result: GameResult, onPlayAgain: () -> Unit, onHome: () -> Unit) {
     val pvp = !ui.mode.vsPhone
-    fun name(m: Mark) = if (pvp) (if (m == Mark.X) "Player ✕" else "Player ○") else (if (m == Mark.X) "You" else "Phone")
-    val g = ui.game
-    return buildAnnotatedString {
-        fun bold(s: String) = withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.Unspecified)) { append(s) }
-        when (val r = g.result) {
-            GameResult.Draw -> bold("It's a draw!")
-            is GameResult.Win -> {
-                bold("${name(r.mark)} ${if (!pvp && r.mark == Mark.X) "win" else "wins"}!")
-                append(if (!pvp && r.mark == Mark.O) " Try again 💪" else " 🎉")
+    val winner = (result as? GameResult.Win)?.mark
+    val youWin = !pvp && winner == Mark.X
+    val botWin = !pvp && winner == Mark.O
+
+    val title = when {
+        winner == null -> "It's a draw!"
+        youWin -> "You win!"
+        pvp -> "Player ${winner.name} wins!"
+        else -> "Bot wins!"
+    }
+    val text = when {
+        botWin -> "So close! Try again — you've got this."
+        youWin -> if (ui.mode == TttMode.Hard) "You beat the Hard bot! +3 stars" else "+1 star"
+        else -> ""
+    }
+    val mascot = when {
+        winner == null -> MascotStyle.Draw
+        botWin -> MascotStyle.SadCoral
+        winner == Mark.O -> MascotStyle.Coral.copy(ink = C.AmberInk) // 2 players, O wins
+        else -> MascotStyle.Happy
+    }
+    ResultDialog(
+        title = title, text = text,
+        stars = if (youWin) ui.starsEarned else null,
+        stats = emptyList(),
+        mainLabel = "Play again", onMain = onPlayAgain,
+        secondary = listOf("Home" to onHome),
+        mascot = mascot, mainColor = C.Coral, mainShadow = C.CoralDk,
+    )
+}
+
+@Composable
+private fun Scoreboard(ui: TttUiState) {
+    val pvp = !ui.mode.vsPhone
+    val turnX = !ui.game.isOver && ui.game.turn == Mark.X
+    val turnO = !ui.game.isOver && ui.game.turn == Mark.O
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlayerCard(
+            name = if (pvp) "Player · X" else "You · X", score = ui.score.wins, color = XColor,
+            active = turnX, avatarOnRight = false, eyeW = 6.dp, eyeH = 8.dp, modifier = Modifier.weight(1f),
+        )
+        Text("VS", color = C.Muted, style = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.SemiBold, fontSize = 16.sp))
+        PlayerCard(
+            name = if (pvp) "Player · O" else "Bot · O", score = ui.score.losses, color = OColor,
+            active = turnO, avatarOnRight = true, eyeW = 8.dp, eyeH = 4.dp, modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun PlayerCard(
+    name: String, score: Int, color: Color, active: Boolean, avatarOnRight: Boolean,
+    eyeW: Dp, eyeH: Dp, modifier: Modifier,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier.clip(shape).background(C.Surface).border(3.dp, if (active) color else Color.Transparent, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, if (avatarOnRight) Alignment.End else Alignment.Start),
+    ) {
+        val avatar = @Composable { Buddy(42.dp, color, cornerRadius = 13.dp, eyeWidth = eyeW, eyeHeight = eyeH) }
+        val labels = @Composable {
+            Column(horizontalAlignment = if (avatarOnRight) Alignment.End else Alignment.Start) {
+                Text(name, color = C.Muted, maxLines = 1, style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp))
+                Text("$score", color = Color.White, style = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 26.sp))
             }
-            null -> if (!pvp) {
-                if (g.turn == Mark.O) append("Phone is thinking…") else { bold("Your turn"); append(" (✕)") }
-            } else { bold(name(g.turn)); append("'s turn") }
+        }
+        if (avatarOnRight) { labels(); avatar() } else { avatar(); labels() }
+    }
+}
+
+/** "Your turn — place your X" / "Bot is thinking…" / "Player X's turn"; empty once the round is over. */
+@Composable
+private fun TurnMessage(ui: TttUiState) {
+    val g = ui.game
+    val text: AnnotatedString = buildAnnotatedString {
+        if (g.isOver) return@buildAnnotatedString
+        fun tint(c: Color, s: String) = withStyle(SpanStyle(color = c)) { append(s) }
+        if (!ui.mode.vsPhone) {
+            append("Player "); tint(if (g.turn == Mark.X) XLight else OLight, g.turn.name); append("'s turn")
+        } else if (g.turn == Mark.O) {
+            tint(OLight, "Bot is thinking…")
+        } else {
+            append("Your turn "); tint(XLight, "— place your X")
         }
     }
+    Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp).padding(top = 6.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text, color = Color.White, textAlign = TextAlign.Center,
+            style = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
+        )
+    }
 }
 
 @Composable
-private fun Board(ui: TttUiState, size: androidx.compose.ui.unit.Dp, onClick: (Int) -> Unit) {
+private fun Board(ui: TttUiState, onClick: (Int) -> Unit) {
     val win = (ui.game.result as? GameResult.Win)?.line.orEmpty()
-    Column(Modifier.size(size), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(shape).background(C.Surface).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         for (r in 0 until 3) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (c in 0 until 3) {
                     val i = r * 3 + c
+                    val mark = ui.game.board[i]
                     Cell(
-                        mark = ui.game.board[i],
-                        animate = i == ui.lastMove,
-                        highlighted = i in win,
-                        enabled = ui.game.board[i] == null && !ui.game.isOver,
-                        label = ui.game.board[i]?.name ?: "Empty square ${i + 1}",
+                        mark = mark, animate = i == ui.lastMove, winning = i in win,
+                        enabled = mark == null && !ui.game.isOver && !ui.busy &&
+                            (!ui.mode.vsPhone || ui.game.turn == Mark.X),
+                        label = mark?.name ?: "Empty square ${i + 1}",
                         onClick = { onClick(i) },
-                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        modifier = Modifier.weight(1f).aspectRatio(1f),
                     )
                 }
             }
@@ -203,48 +300,51 @@ private fun Board(ui: TttUiState, size: androidx.compose.ui.unit.Dp, onClick: (I
 }
 
 @Composable
-private fun Cell(mark: Mark?, animate: Boolean, highlighted: Boolean, enabled: Boolean, label: String, onClick: () -> Unit, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (highlighted) colors.tertiaryContainer else colors.surfaceContainer)
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = label },
+private fun Cell(mark: Mark?, animate: Boolean, winning: Boolean, enabled: Boolean, label: String, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(20.dp)
+    ChunkySurface(
+        color = when { winning -> WinFill; mark != null -> Color.White; else -> C.Surface2 },
+        shadowColor = when { winning -> C.AmberDk; mark != null -> FilledShadow; else -> CellShadow },
+        shape = shape,
+        shadowOffset = 5.dp,
+        onClick = onClick,
+        enabled = enabled,
         contentAlignment = Alignment.Center,
+        modifier = modifier.semantics { contentDescription = label },
     ) {
-        if (mark != null) MarkDrawing(mark, animate, Modifier.fillMaxSize(.56f))
+        if (mark != null) MarkDrawing(mark, animate, Modifier.fillMaxSize(.52f))
     }
 }
 
-/** ✕ and ○ drawn with an animated stroke, in a 100×100 box like the HTML's SVGs. */
+/**
+ * X (indigo) and O (coral), drawn in the HTML's 24×24 box with stroke width 3.6. The newest mark draws itself
+ * in 0.28s; older marks are already complete.
+ */
 @Composable
 private fun MarkDrawing(mark: Mark, animate: Boolean, modifier: Modifier) {
-    // Only the newest mark animates; older ones are drawn complete.
-    val a = remember(mark) { Animatable(if (animate) 0f else 1f) }
-    val b = remember(mark) { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(mark) {
-        if (!animate) return@LaunchedEffect
-        if (mark == Mark.X) {
-            a.animateTo(1f, tween(250))
-        } else a.animateTo(1f, tween(300))
+    val progress = remember(mark) { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(mark, animate) {
+        if (animate) progress.animateTo(1f, tween(280, easing = LinearEasing))
     }
-    LaunchedEffect(mark) {
-        if (animate && mark == Mark.X) { kotlinx.coroutines.delay(120); b.animateTo(1f, tween(250)) }
-    }
-    val color = if (mark == Mark.X) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Canvas(modifier.aspectRatio(1f)) {
-        val u = size.width / 100f
-        val stroke = Stroke(width = 12 * u, cap = StrokeCap.Round)
+        val u = size.width / 24f
+        val p = progress.value
         if (mark == Mark.X) {
-            fun line(x1: Float, y1: Float, x2: Float, y2: Float, p: Float) {
-                if (p <= 0f) return
-                drawLine(color, Offset(x1 * u, y1 * u), Offset((x1 + (x2 - x1) * p) * u, (y1 + (y2 - y1) * p) * u), 12 * u, StrokeCap.Round)
+            // The two strokes of "M6 6l12 12M18 6L6 18" are drawn one after the other.
+            fun stroke(x1: Float, y1: Float, x2: Float, y2: Float, t: Float) {
+                if (t <= 0f) return
+                drawLine(
+                    XColor, Offset(x1 * u, y1 * u), Offset((x1 + (x2 - x1) * t) * u, (y1 + (y2 - y1) * t) * u),
+                    strokeWidth = 3.6f * u, cap = StrokeCap.Round,
+                )
             }
-            line(22f, 22f, 78f, 78f, a.value)
-            line(78f, 22f, 22f, 78f, b.value)
-        } else if (a.value > 0f) {
-            drawArc(color, 0f, 360f * a.value, false, Offset(20 * u, 20 * u), Size(60 * u, 60 * u), style = stroke)
+            stroke(6f, 6f, 18f, 18f, (p * 2f).coerceAtMost(1f))
+            stroke(18f, 6f, 6f, 18f, (p * 2f - 1f).coerceAtLeast(0f))
+        } else if (p > 0f) {
+            drawArc(
+                OColor, startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
+                topLeft = Offset(5 * u, 5 * u), size = Size(14 * u, 14 * u), style = Stroke(width = 3.6f * u),
+            )
         }
     }
 }

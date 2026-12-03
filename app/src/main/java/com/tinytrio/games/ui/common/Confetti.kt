@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.random.Random
 
-private val ConfettiColors = listOf(0xFF4285F4, 0xFFEA4335, 0xFFFBBC04, 0xFF34A853, 0xFFA142F4, 0xFF24C1E0).map { Color(it) }
+private val ConfettiColors = listOf(0xFF5B5FEF, 0xFFFF6B5B, 0xFF14B89A, 0xFFFFB938, 0xFF8E91FF).map { Color(it) }
 
 private class Piece(
     var x: Float, var y: Float, var vx: Float, var vy: Float,
@@ -41,10 +41,10 @@ fun ConfettiOverlay(burst: Int, modifier: Modifier = Modifier) {
         if (burst == 0) return@LaunchedEffect
         while (canvasSize == Size.Zero) withFrameNanos { }
         val d = density
-        pieces = List(120) {
+        pieces = List(130) {
             Piece(
                 x = canvasSize.width / 2f, y = canvasSize.height * .35f,
-                vx = (Random.nextFloat() - .5f) * 13f * d,
+                vx = (Random.nextFloat() - .5f) * 14f * d,
                 vy = (-Random.nextFloat() * 13f - 4f) * d,
                 size = (5 + Random.nextFloat() * 6) * d,
                 rot = Random.nextFloat() * 6, vr = (Random.nextFloat() - .5f) * .3f,
@@ -53,7 +53,7 @@ fun ConfettiOverlay(burst: Int, modifier: Modifier = Modifier) {
         }
         var last = 0L
         var t = 0f // in 60 fps frames
-        while (t < 140f) {
+        while (t < 150f) {
             val now = withFrameNanos { it }
             val step = if (last == 0L) 1f else ((now - last) / 16_666_667f).coerceIn(0f, 3f)
             last = now

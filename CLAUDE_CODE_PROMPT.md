@@ -1,71 +1,102 @@
-# Prompt for Claude Code (paste this in Android Studio)
+# Tiny Trio — Claude Code build guide (Night Arcade design)
 
-Create a new empty Android Studio project folder, put `tiny_trio.html` in it, then paste this to Claude Code:
+Put `tiny_trio.html` in the root of a new Android Studio project (Empty Activity · Compose, package `com.tinytrio.games`).
+Open the HTML in Chrome first and play it — that is exactly what we are building.
 
----
-
-Convert `tiny_trio.html` into a native Android app. The HTML file is the spec: copy its screens, rules, wording, colours and behaviour exactly. Open it in a browser to see how it works.
-
-**Project**
-- App name "Tiny Trio" (Play Store title "Tiny Trio: Mini Games"), package `com.tinytrio.games` (change if you like; it can never change after publishing). Kotlin + Jetpack Compose + Material 3 only, no XML layouts.
-- minSdk 24, targetSdk 36, compileSdk 36 (Google Play requires target API 36 for new apps).
-- Version catalog, latest stable libraries. Hilt, DataStore Preferences, Navigation Compose, ViewModel + StateFlow.
-- No INTERNET permission, no ads, no analytics, no login.
-
-**Architecture (clean, testable)**
-- `ui/` screens + ViewModels, `domain/` pure Kotlin game logic, `data/` DataStore repositories.
-- Put all game rules in pure Kotlin classes with unit tests:
-  - `MemoryGame` (deck, flip, match, moves, win), `TicTacToeGame` + `TicTacToeAi` (easy and unbeatable minimax), `Game2048` (slide, merge, score, spawn, canMove, undo).
-- Write JUnit tests for each (merging rows in 2048, minimax never loses, win/draw detection, memory pairs).
-
-**Look and feel: standard Material 3, like Google's own Android apps**
-- Use `MaterialTheme` with dynamic colour on Android 12+ and the blue light/dark colour scheme from the HTML `:root` variables as the fallback. Follow the system theme, with a Settings override (Auto / Light / Dark).
-- Home: `LargeTopAppBar` "Tiny Trio" with subtitle "3 mini games for everyone" with a settings icon; three rounded game cards (surfaceContainerLow, 24dp corners) with icon tile, title, one-line description and an `AssistChip` showing the best score.
-- Game screens: `TopAppBar` with back, help (?), restart (and undo for 2048). `SingleChoiceSegmentedButtonRow` for levels/modes. Stat cards in a row. Dismissible "How to play" tip card the first time each game opens.
-- Dialogs: M3 `AlertDialog` for win / game over / help / settings. Snackbar for small messages.
-- Animations: card flip (graphicsLayer rotationY), ✕ and ○ drawn with animated stroke, 2048 tiles pop on spawn and merge, confetti on win.
-- Haptics on moves and wins (setting can turn it off). Edge-to-edge, predictive back support.
-- Works in portrait and landscape and on tablets (board stays square and centred).
-
-**Games** (same rules as the HTML)
-1. Memory Match: Easy 3×4, Medium 4×4, Hard 4×5 animal cards; moves, pairs, timer, best moves per level.
-2. Tic-Tac-Toe: vs Phone Easy, vs Phone Hard (unbeatable), 2 Players; starting player alternates; score for wins/draws/losses saved for vs-phone.
-3. 2048: swipe (and arrow keys), score, best, one-step undo, "You made 2048" with keep going, "No more moves" dialog; save the current board so the game continues after the app is closed.
-
-**Launcher icon**: adaptive icon, a simple 2×2 grid of rounded squares in blue, red, yellow, green on white.
-
-After coding, run `./gradlew test assembleDebug` and fix all errors. Then set up a release build with R8 minify and resource shrinking, and explain how to create an upload keystore and run `./gradlew bundleRelease`.
+Send the steps below to Claude Code **one at a time**. Wait for each to build and run before sending the next, and `git commit` after each.
 
 ---
 
-## Play Store listing (draft)
+## Step 1 — Project setup, theme and Home
 
-**App name (30 max):** Tiny Trio: Mini Games
-**Short description (80 max):** Memory Match, Tic-Tac-Toe & 2048 in one tiny app. Offline fun for all ages!
+```
+Read tiny_trio.html in this folder. It is the complete spec for an Android game called "Tiny Trio":
+copy its screens, rules, wording, colours, sizes and behaviour exactly. Do NOT build everything now — only this step.
 
-**Full description:**
-Tiny Trio puts three classic games in one small, clean app — easy enough for kids, fun enough for grown-ups.
+Project rules (for all steps):
+- Kotlin + Jetpack Compose + Material 3 only, no XML layouts. Package com.tinytrio.games, app name "Tiny Trio".
+- minSdk 24, targetSdk 36, compileSdk 36. Gradle version catalog, latest stable libraries.
+- MVVM + clean layers: ui/ (screens, ViewModels with StateFlow), domain/ (pure Kotlin game logic), data/ (DataStore repositories). Hilt for DI. Navigation Compose.
+- NO internet permission, NO ads, NO analytics/crash SDKs (no Firebase), NO login. Everything is saved on the device only (DataStore).
+  This matters: the Play Store declarations say the app collects no data and complies with children's privacy laws.
+- Edge-to-edge, predictive back, portrait + landscape + tablets (content max width 440dp, centred).
 
-🃏 MEMORY MATCH
-Flip two cards and find the matching pairs. Three levels: Easy, Medium and Hard. Can you beat your best score?
+This step:
+1. Theme "Night Arcade" (always dark, no dynamic colour): copy the CSS :root colours into a Compose colour object
+   (bg #15163A, bgDeep #0E0F2A, surface #24265A, surface2 #2F3172, bar #1C1D47, muted #A9ACE0,
+   indigo #5B5FEF/#3B3FC0/#8E91FF, coral #FF6B5B/#D2483A, teal #14B89A/#0C8A73, amber #FFB938/#D9921A/ink #2A1E00).
+   Fonts: bundle Fredoka (500/600/700) and Nunito (600/700/800) from Google Fonts in res/font; Fredoka for headings and numbers, Nunito for body.
+2. Reusable components:
+   - ChunkyButton / ChunkyCard: rounded shape with a solid darker "shadow" block 4–6dp below (not a blur shadow);
+     when pressed it moves down 4dp and the shadow shrinks to 1dp (like the CSS .chunk:active). Haptic on press.
+   - Buddy: rounded square with two white rounded "eyes" (the mascot), any size/colour.
+   - StatCard, SegmentedSelector (pill with a coloured selected segment), ProgressBar (rounded), TopBar (square back + help buttons).
+3. Home screen exactly like the HTML: greeting + Player, star pill and streak pill, 3 overlapping buddies + "Tiny Trio" title,
+   amber Daily challenge card with progress, "Pick a game" with the three coloured game cards (with their mini previews and best-score lines),
+   bottom tab bar (Play, Trophies, Settings dialog). Trophies screen too.
+4. ProgressRepository (DataStore): stars, day streak (+1 if played yesterday, reset otherwise), daily challenge (5 rotating challenges by day, +5 stars when done),
+   settings (sound, vibration, how-to tips), best scores.
+Run ./gradlew assembleDebug and fix all errors.
+```
 
-✕○ TIC-TAC-TOE
-Play against the phone on Easy or Hard, or pass the phone and play with a friend.
+## Step 2 — Memory Match
 
-🔢 2048
-Swipe to slide the tiles. Join the same numbers to make bigger ones. Reach 2048!
+```
+Build Memory Match exactly like tiny_trio.html:
+- domain/MemoryGame.kt (pure Kotlin): levels Easy 3x4 (6 pairs, par 10), Medium 4x4 (8 pairs, par 14), Hard 4x5 (10 pairs, par 18);
+  shuffle, flip, match, moves, win, stars (≤par = 3, ≤1.5×par = 2, else 1), hint (2 per game: briefly shows one matching pair).
+- The 10 card pictures are the vector shapes in the HTML (star, heart, moon, bolt, drop, diamond, circle, triangle, square, plus) with their colours — make them ImageVector/Path, not emoji.
+- Card flip with graphicsLayer rotationY (back = indigo with a rounded outline square; front = white; matched = mint #DDF7F1 with teal outline + pop).
+- Top stats (Moves, Time, Best), "Pairs found" progress bar, Restart + amber Hint buttons, dismissible how-to tip card.
+- Win → ResultDialog (see step 5 — build a simple version now).
+- JUnit tests for MemoryGame. Run ./gradlew test assembleDebug and fix errors.
+```
 
-WHY YOU'LL LIKE IT
-• Clean, simple design with light and dark mode
-• Works offline — play anywhere
-• No ads, no sign-in, no data collected
-• Saves your best scores and your 2048 game
-• Made for phones and tablets
+## Step 3 — Tic-Tac-Toe
 
-**Category:** Games → Puzzle (or Board). **Tags:** Puzzle, Brain games, Family.
-**Content rating:** no violence, no user chat, no purchases → expect "Everyone / 3+".
-**Target audience:** choose ages that fit (e.g. 6–8, 9–12, 13–15, 16–17, 18+). If you include under-13 ages the Families policy applies — this app already fits it (no ads, no data, no internet).
-**Data safety:** "This app does not collect or share any user data."
-**Privacy policy:** still required — a short page saying the app collects no data.
+```
+Build Tic-Tac-Toe exactly like tiny_trio.html:
+- domain/TicTacToeGame.kt + TicTacToeAi.kt: Easy (wins if it can, blocks 50% of the time, else random), Hard (unbeatable minimax, prefers faster wins), 2 Players.
+  Starting player alternates each round. Undo (vs bot undoes your move + bot's reply).
+- UI: coral segmented selector, VS scoreboard with buddy avatars (border highlights whose turn it is), turn message, 3x3 chunky board,
+  X (indigo) and O (coral) drawn with an animated stroke, winning line cells turn amber. Draws counter.
+- Stars: win vs Easy +1, vs Hard +3. Daily challenge "beat the bot 3 times on Easy".
+- JUnit tests (win/draw detection, minimax never loses). Run tests and build.
+```
 
-**Design note:** the app uses standard Material Design 3, so it looks like a modern Android app. Don't use Google's name, logo or "Google" in the app title or listing.
+## Step 4 — 2048
+
+```
+Build 2048 exactly like tiny_trio.html:
+- domain/Game2048.kt: slide/merge, score, spawn (90% 2, 10% 4), canMove, one-step undo, save/restore board in DataStore so the game continues after closing.
+- UI: score + teal best card, "Goal" progress bar (log2 of biggest tile / 11), 4x4 board, tile colours from the HTML table, pop animation on new/merged tiles,
+  swipe detection (also arrow keys), Undo + New game (confirm if score > 0).
+- "You made 2048!" (+5 stars, keep going) and "No more moves" dialogs; stars at game over: 256 → 1, 512 → 2, 1024+ → 3.
+- JUnit tests (row merges like [2,2,2,2] → [4,4,0,0], [2,2,4,0] → [4,4,0,0], no double merge). Run tests and build.
+```
+
+## Step 5 — Polish and release build
+
+```
+Polish to match tiny_trio.html:
+- ResultDialog: mascot buddy on top (happy / sad mouth), 3 stars (earned ones amber, others dim), title, text, stat cards, big main button + two small buttons.
+- Confetti on wins (Canvas particles), short sounds with SoundPool (tap, flip, match, miss, win, lose — tiny .ogg files you generate or I add), haptics; both can be turned off in Settings.
+- Screen transitions (fade + slide up), how-to tips remembered once dismissed.
+- Adaptive launcher icon: three buddies (indigo big, coral medium, teal small) on #15163A background, like the Home header.
+- Accessibility: content descriptions on icon buttons and cards, 48dp touch targets, text contrast as in the HTML.
+- Release: R8 minify + shrinkResources, versionCode 1 / versionName 1.0.0.
+Then explain how to create an upload keystore and run ./gradlew bundleRelease to get the .aab.
+```
+
+---
+
+## Before you upload — quick checklist
+- [ ] AndroidManifest has **no** `INTERNET` permission (only `VIBRATE`).
+- [ ] No Firebase / analytics / ads libraries in `build.gradle`.
+- [ ] targetSdk 36, versionCode 1.
+- [ ] Take 4–8 phone screenshots in the emulator: Home, Memory, Tic-Tac-Toe, 2048, a win screen.
+
+## Play Store listing (already filled in Play Console)
+**Name:** Tiny Trio: Mini Games
+**Short description:** Memory Match, Tic-Tac-Toe & 2048 in one tiny app. Offline fun for all ages!
+**Category:** Puzzle · **Contact:** vppanchal15@gmail.com · **Privacy:** https://vaibhavi-apps.github.io/TinyTrio/privacy.html

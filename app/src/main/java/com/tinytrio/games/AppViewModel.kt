@@ -12,7 +12,7 @@ import javax.inject.Inject
 
 /** Activity-level state: only what the theme needs. */
 @HiltViewModel
-class AppViewModel @Inject constructor(repo: SettingsRepository) : ViewModel() {
+class AppViewModel @Inject constructor(repo: SettingsRepository, val sounds: com.tinytrio.games.ui.common.SoundPlayer) : ViewModel() {
     val settings: StateFlow<Settings> =
         repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
 }

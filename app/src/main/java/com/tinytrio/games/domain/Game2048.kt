@@ -40,6 +40,12 @@ data class Game2048(
 
     val isGameOver: Boolean get() = emptyCells.isEmpty() && !canMove()
 
+    /** The "Goal" bar: log2 of the biggest tile out of 11 (2048 = 2^11), 0..1. */
+    val goalFraction: Float get() = goalFractionFor(maxTile)
+
+    /** Stars for a finished game: biggest tile 256 → 1, 512 → 2, 1024 or more → 3, otherwise 0. */
+    val gameOverStars: Int get() = starsForBiggestTile(maxTile)
+
     /** Slide everything toward [dir], merge equal neighbours once, then spawn a 2 (90%) or 4 (10%). Returns `this` if nothing moved. */
     fun move(dir: Direction, random: Random = Random.Default): Game2048 {
         val out = board.toMutableList()
@@ -72,6 +78,18 @@ data class Game2048(
     companion object {
         const val N = 4
         const val WIN_TILE = 2048
+        /** Bonus for making 2048. */
+        const val WIN_STARS = 5
+
+        fun goalFractionFor(maxTile: Int): Float =
+            if (maxTile <= 0) 0f else minOf(1f, (Math.log(maxTile.toDouble()) / Math.log(2.0) / 11.0).toFloat())
+
+        fun starsForBiggestTile(maxTile: Int): Int = when {
+            maxTile >= 1024 -> 3
+            maxTile >= 512 -> 2
+            maxTile >= 256 -> 1
+            else -> 0
+        }
 
         fun new(random: Random = Random.Default): Game2048 {
             val b = MutableList(N * N) { 0 }

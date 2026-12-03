@@ -3,620 +3,574 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#F8FAFD">
+<meta name="theme-color" content="#15163A">
 <title>Tiny Trio: Mini Games</title>
 <!--
-  TINY TRIO — playable prototype + spec for the Android app.
-  Android port: Kotlin + Jetpack Compose + Material 3 (dynamic colour on Android 12+, this blue scheme as fallback).
-  Three offline games: Memory Match, Tic-Tac-Toe (vs phone / 2 players), 2048. No ads, no internet, no login.
-  Saved locally: best scores, theme, vibration, "how to play" tips already seen.
+  TINY TRIO — "Night Arcade" design. Playable prototype + spec for the Android app.
+  Android: Kotlin + Jetpack Compose + Material 3 (custom dark "Night Arcade" color scheme below), package com.tinytrio.games.
+  Offline only. No ads, no analytics, no login, no INTERNET permission. Everything saved on the device only.
+  Fonts: Fredoka (headings, numbers) + Nunito (body) — bundle the .ttf files in res/font (Google Fonts, OFL licence).
 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --primary:#0B57D0; --on-primary:#fff; --primary-container:#D3E3FD; --on-primary-container:#041E49;
-  --secondary-container:#C2E7FF; --on-secondary-container:#001D35;
-  --tertiary:#146C2E; --tertiary-container:#C4EED0; --on-tertiary-container:#072711;
-  --error:#B3261E; --error-container:#F9DEDC; --on-error-container:#410E0B;
-  --surface:#F8FAFD; --surface-low:#F0F4F9; --surface-mid:#E9EEF6; --surface-high:#DDE3EA; --surface-card:#FFFFFF;
-  --on-surface:#1F1F1F; --on-surface-variant:#444746; --outline:#747775; --outline-variant:#C4C7C5;
-  --scrim:rgba(0,0,0,.32);
-}
-:root[data-theme="dark"]{
-  --primary:#A8C7FA; --on-primary:#062E6F; --primary-container:#0842A0; --on-primary-container:#D3E3FD;
-  --secondary-container:#004A77; --on-secondary-container:#C2E7FF;
-  --tertiary:#6DD58C; --tertiary-container:#0F5223; --on-tertiary-container:#C4EED0;
-  --error:#F2B8B5; --error-container:#8C1D18; --on-error-container:#F9DEDC;
-  --surface:#131314; --surface-low:#1B1B1C; --surface-mid:#1E1F20; --surface-high:#282A2C; --surface-card:#1E1F20;
-  --on-surface:#E3E3E3; --on-surface-variant:#C4C7C5; --outline:#8E918F; --outline-variant:#444746;
-  --scrim:rgba(0,0,0,.6);
+  --bg:#15163A; --bg-deep:#0E0F2A; --surface:#24265A; --surface-2:#2F3172; --bar:#1C1D47; --line:#2C2E66;
+  --text:#FFFFFF; --muted:#A9ACE0;
+  --indigo:#5B5FEF; --indigo-dk:#3B3FC0; --indigo-lt:#8E91FF;
+  --coral:#FF6B5B;  --coral-dk:#D2483A;
+  --teal:#14B89A;   --teal-dk:#0C8A73;
+  --amber:#FFB938;  --amber-dk:#D9921A; --amber-ink:#2A1E00;
+  --head:"Fredoka","Baloo 2",ui-rounded,system-ui,sans-serif;
+  --body:"Nunito",ui-rounded,system-ui,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--surface);color:var(--on-surface);
-  font-family:Roboto,"Google Sans Text","Segoe UI",system-ui,-apple-system,sans-serif;user-select:none;overflow:hidden;
-  transition:background .2s,color .2s}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
-svg.i{width:24px;height:24px;fill:currentColor;display:block}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--body);font-weight:700;user-select:none;overflow:hidden}
+button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-decoration:none}
+svg{display:block}
+.h{font-family:var(--head);font-weight:600}
 
-/* ---------- app bar ---------- */
-.screen{position:fixed;inset:0;display:none;flex-direction:column;overflow:hidden}
+/* chunky 3D press */
+.chunk{transition:transform .08s,box-shadow .08s}
+.chunk:active{transform:translateY(4px);box-shadow:0 1px 0 var(--sh)!important}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow:hidden}
 .screen.on{display:flex;animation:enter .22s cubic-bezier(.2,0,0,1)}
-@keyframes enter{from{opacity:0;transform:translateX(24px)}}
-.appbar{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px 0 4px;background:var(--surface)}
-.appbar h1{flex:1;margin:0 0 0 12px;font-size:22px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.appbar.large{height:auto;flex-direction:column;align-items:stretch;padding:8px 4px 20px}
-.appbar.large .row{display:flex;justify-content:flex-end}
-.appbar.large h1{font-size:32px;line-height:40px;margin:16px 0 0 16px}
-.appbar.large p{margin:4px 0 0 16px;color:var(--on-surface-variant);font-size:16px}
-.icon-btn{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant);position:relative;overflow:hidden}
-.icon-btn:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
-.icon-btn:active{background:color-mix(in srgb,var(--on-surface) 12%,transparent)}
-.content{flex:1;overflow:auto;padding:0 16px 24px;display:flex;flex-direction:column;align-items:center}
-.wrap{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}}
+.col{width:100%;max-width:440px;height:100%;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding-bottom:16px}
 
-/* ---------- home cards ---------- */
-.game-card{width:100%;display:flex;align-items:center;gap:16px;padding:16px;border-radius:24px;margin-bottom:12px;text-align:left;
-  background:var(--surface-low);transition:background .15s,transform .1s}
-.game-card:hover{background:var(--surface-mid)}
-.game-card:active{transform:scale(.98)}
-.game-art{width:72px;height:72px;border-radius:20px;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:500}
-.game-card h2{margin:0;font-size:18px;font-weight:500}
-.game-card p{margin:4px 0 8px;color:var(--on-surface-variant);font-size:14px;line-height:20px}
-.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:500;
-  border:1px solid var(--outline-variant);color:var(--on-surface-variant)}
-.footer-note{color:var(--on-surface-variant);font-size:13px;margin-top:12px;text-align:center}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
+.sq{width:44px;height:44px;border-radius:14px;background:var(--surface);box-shadow:0 4px 0 var(--bg-deep);--sh:var(--bg-deep);display:flex;align-items:center;justify-content:center}
+.title{text-align:center}
+.title .t{font-family:var(--head);font-weight:600;font-size:20px}
+.title .s{font-size:12px;font-weight:800;color:var(--indigo-lt);letter-spacing:1px;text-transform:uppercase}
 
-/* ---------- buttons ---------- */
-.btn{height:40px;padding:0 24px;border-radius:20px;font-size:14px;font-weight:500;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:box-shadow .15s,filter .15s}
-.btn.filled{background:var(--primary);color:var(--on-primary)}
-.btn.filled:hover{box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
-.btn.text{color:var(--primary);padding:0 12px}
-.btn.text:hover{background:color-mix(in srgb,var(--primary) 8%,transparent)}
-.btn svg.i{width:18px;height:18px}
+.pill{display:flex;align-items:center;gap:5px;background:var(--surface);border-radius:999px;padding:7px 12px;font-weight:800;font-size:14px}
+.buddy{display:flex;align-items:center;justify-content:center;gap:var(--g,6px)}
+.buddy i{display:block;width:var(--ew,7px);height:var(--eh,9px);border-radius:5px;background:#fff}
 
-/* segmented button */
-.seg{display:flex;border:1px solid var(--outline);border-radius:20px;overflow:hidden;height:40px;width:100%;max-width:400px;margin:4px 0 12px}
-.seg button{flex:1;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;border-right:1px solid var(--outline)}
-.seg button:last-child{border-right:0}
-.seg button.on{background:var(--secondary-container);color:var(--on-secondary-container)}
-.seg button.on::before{content:"✓";font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px 20px 0}
+.stat{background:var(--surface);border-radius:16px;padding:10px 6px;text-align:center}
+.stat .k{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.stat .v{font-family:var(--head);font-weight:700;font-size:24px}
+.stat.hl{background:var(--indigo);box-shadow:0 4px 0 var(--indigo-dk)}
+.stat.hl .k{color:#DADBFF}
 
-/* stats row */
-.stats{display:flex;gap:8px;width:100%;max-width:400px;margin-bottom:12px}
-.stat{flex:1;background:var(--surface-low);border-radius:16px;padding:8px 4px;text-align:center}
-.stat .k{font-size:12px;color:var(--on-surface-variant);font-weight:500}
-.stat .v{font-size:22px;font-weight:500;margin-top:2px}
-.stat.hl{background:var(--primary-container);color:var(--on-primary-container)}
-.stat.hl .k{color:inherit;opacity:.8}
+.bar{height:12px;border-radius:6px;background:var(--surface);overflow:hidden}
+.bar>div{height:100%;border-radius:6px;transition:width .3s}
 
-/* tip banner */
-.tip{width:100%;max-width:400px;display:flex;gap:12px;align-items:flex-start;background:var(--surface-mid);border-radius:16px;padding:12px 8px 8px 16px;margin-bottom:12px;font-size:14px;line-height:20px}
-.tip .t{flex:1;padding-top:2px}
-.tip b{font-weight:500}
-.tip.hide{display:none}
+.seg{margin:12px 20px 0;background:var(--surface);border-radius:16px;padding:5px;display:grid;gap:4px}
+.seg button{height:40px;border-radius:12px;color:var(--muted);font-weight:800;font-size:13px}
+.seg button.on{color:#fff;background:var(--segc);box-shadow:0 3px 0 var(--segd)}
 
-/* ---------- memory ---------- */
-.mem-grid{display:grid;gap:8px;width:100%;max-width:400px}
-.mcard{aspect-ratio:3/4;perspective:600px;position:relative}
+.actions{margin-top:auto;padding:12px 20px 24px;display:flex;gap:12px}
+.btn{flex:1;height:56px;border-radius:18px;font-family:var(--head);font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.dark{background:var(--surface);box-shadow:0 5px 0 var(--bg-deep);--sh:var(--bg-deep)}
+.btn:disabled{opacity:.45}
+
+/* home */
+.gcard{display:flex;align-items:center;gap:14px;border-radius:22px;padding:12px 14px;text-align:left;width:100%}
+.gcard .art{width:58px;height:58px;flex:none;display:grid;gap:4px}
+.gcard .art span{border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-weight:700;font-size:13px}
+.gcard .name{font-family:var(--head);font-weight:600;font-size:19px}
+.gcard .sub{font-size:13px;font-weight:700;opacity:.85}
+.gcard .go{width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;margin-left:auto;flex:none}
+.tabs{display:flex;justify-content:space-around;padding:10px 24px 18px;background:var(--bar);border-top:1px solid var(--line)}
+.tabs button{border-radius:16px;padding:8px 18px;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:12px;color:var(--muted)}
+.tabs button.on{background:#2E3080;color:#fff}
+.tabs svg{stroke:currentColor}
+
+/* memory */
+.mgrid{display:grid;gap:10px;padding:18px 20px 0;margin:0 auto;width:100%}
+.mcard{position:relative;perspective:700px;aspect-ratio:3/4}
 .mcard .in{position:absolute;inset:0;transition:transform .35s cubic-bezier(.2,0,0,1);transform-style:preserve-3d}
 .mcard.up .in,.mcard.done .in{transform:rotateY(180deg)}
-.mcard .face{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
-.mcard .back{background:var(--primary);color:var(--on-primary)}
-.mcard .back::after{content:"";width:28%;aspect-ratio:1;border-radius:50%;border:3px solid color-mix(in srgb,var(--on-primary) 45%,transparent)}
-.mcard .front{background:var(--surface-card);border:1px solid var(--outline-variant);transform:rotateY(180deg);font-size:min(9vw,40px)}
-.mcard.done .front{background:var(--tertiary-container);border-color:transparent;animation:matched .4s ease}
-@keyframes matched{50%{transform:rotateY(180deg) scale(1.08)}}
+.mcard .f{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.mcard .back{background:var(--indigo);box-shadow:0 5px 0 var(--indigo-dk)}
+.mcard .back::after{content:"";width:32%;aspect-ratio:1;border-radius:10px;border:3px solid rgba(255,255,255,.35)}
+.mcard .front{background:#fff;box-shadow:0 5px 0 #B9BBE8;transform:rotateY(180deg)}
+.mcard .front svg{width:46%;height:46%}
+.mcard.done .front{background:#DDF7F1;box-shadow:0 5px 0 var(--teal-dk);outline:3px solid var(--teal);outline-offset:-3px;animation:pop .4s}
+@keyframes pop{50%{transform:rotateY(180deg) scale(1.08)}}
 
-/* ---------- tic tac toe ---------- */
-.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(100%,360px,calc(100vh - 380px));aspect-ratio:1;margin:4px 0 16px}
-.ttt button{border-radius:24px;background:var(--surface-mid);display:flex;align-items:center;justify-content:center;transition:background .15s}
-.ttt button:hover:not(:disabled){background:var(--surface-high)}
-.ttt button.win{background:var(--tertiary-container)}
-.ttt svg{width:56%;height:56%}
-.ttt .mx line{stroke:var(--primary);stroke-width:12;stroke-linecap:round;stroke-dasharray:90;stroke-dashoffset:90;animation:draw .25s ease forwards}
-.ttt .mx line:last-child{animation-delay:.12s}
-.ttt .still line,.ttt .still circle{animation:none!important;stroke-dashoffset:0!important}
-.ttt .mo circle{fill:none;stroke:var(--error);stroke-width:12;stroke-dasharray:190;stroke-dashoffset:190;animation:draw .3s ease forwards}
+/* tic tac toe */
+.vs{display:flex;align-items:center;gap:10px;padding:20px 20px 0}
+.player{flex:1;background:var(--surface);border:3px solid transparent;border-radius:20px;padding:10px 12px;display:flex;align-items:center;gap:10px;transition:border-color .2s}
+.player.turn{border-color:var(--pc)}
+.player .av{width:42px;height:42px;border-radius:13px;flex:none}
+.player .n{font-size:12px;font-weight:800;color:var(--muted)}
+.player .sc{font-family:var(--head);font-weight:700;font-size:26px;line-height:1}
+.turnmsg{text-align:center;padding:16px 0 0;font-family:var(--head);font-weight:600;font-size:18px;min-height:40px}
+.tboard{margin:14px 20px 0;background:var(--surface);border-radius:28px;padding:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:calc(100% - 40px);max-width:400px;align-self:center}
+.tboard button{aspect-ratio:1;border-radius:20px;background:var(--surface-2);box-shadow:0 5px 0 #1A1B4A;display:flex;align-items:center;justify-content:center}
+.tboard button.filled{background:#fff;box-shadow:0 5px 0 #B9BBE8}
+.tboard button.win{background:#FFE9B8;box-shadow:0 5px 0 var(--amber-dk)}
+.tboard svg{width:52%;height:52%}
+.tboard .new path,.tboard .new circle{stroke-dasharray:60;stroke-dashoffset:60;animation:draw .28s ease forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
-.status{font-size:16px;font-weight:500;height:24px;margin:4px 0 8px;color:var(--on-surface-variant)}
-.status b{color:var(--on-surface)}
 
-/* ---------- 2048 ---------- */
-.g2048{position:relative;width:min(100%,400px,calc(100vh - 330px));aspect-ratio:1;background:var(--surface-high);border-radius:20px;padding:8px;touch-action:none;margin-bottom:12px}
-.g2048 .bg,.g2048 .tiles{position:absolute;inset:8px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:8px}
-.g2048 .bg div{background:var(--surface-mid);border-radius:12px}
-.tile{border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;transition:transform .1s}
+/* 2048 */
+.gboard{position:relative;margin:16px 20px 0;background:var(--surface);border-radius:28px;padding:12px;touch-action:none;width:calc(100% - 40px);max-width:400px;align-self:center;aspect-ratio:1}
+.gboard .layer{position:absolute;inset:12px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
+.gboard .cell{border-radius:16px;background:var(--surface-2);box-shadow:0 4px 0 #1A1B4A}
+.tile{border-radius:16px;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-weight:700}
 .tile.new{animation:appear .18s ease}
-.tile.merged{animation:merge .18s ease}
+.tile.merged{animation:merge .2s ease}
 @keyframes appear{from{transform:scale(0)}}
 @keyframes merge{50%{transform:scale(1.15)}}
+.hint{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 0 0;color:var(--muted);font-weight:800;font-size:13px}
 
-/* ---------- dialog & snackbar ---------- */
-.scrim{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
-.scrim.on{display:flex;animation:fade .15s}
+/* overlays */
+.scrim{position:fixed;inset:0;background:rgba(10,11,34,.82);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
+.scrim.on{display:flex;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
-.dialog{background:var(--surface-high);border-radius:28px;padding:24px;width:100%;max-width:340px;animation:pop .25s cubic-bezier(.2,0,0,1)}
-:root:not([data-theme="dark"]) .dialog{background:#F0F4F9}
-@keyframes pop{from{transform:scale(.9);opacity:0}}
-.dialog .ic{font-size:40px;text-align:center}
-.dialog h3{margin:12px 0 8px;font-size:24px;font-weight:400;text-align:center}
-.dialog p{margin:0;color:var(--on-surface-variant);font-size:14px;line-height:20px;text-align:center}
-.dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
-.set-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;font-size:16px}
-.set-row small{display:block;color:var(--on-surface-variant);font-size:13px}
-.switch{width:52px;height:32px;border-radius:16px;border:2px solid var(--outline);background:var(--surface-high);position:relative;flex:none;transition:.2s}
-.switch::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:.2s}
-.switch.on{background:var(--primary);border-color:var(--primary)}
-.switch.on::after{left:22px;top:2px;width:24px;height:24px;background:var(--on-primary)}
-.snack{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#303030;color:#F2F2F2;padding:14px 16px;border-radius:4px;
-  font-size:14px;opacity:0;transition:.2s;z-index:30;pointer-events:none;max-width:90vw}
-:root[data-theme="dark"] .snack{background:#E3E3E3;color:#303030}
-.snack.on{opacity:1;transform:translate(-50%,0)}
+.sheet{position:relative;width:100%;max-width:360px;background:var(--surface);border-radius:32px;padding:64px 22px 22px;box-shadow:0 8px 0 #0A0B22;display:flex;flex-direction:column;align-items:center;animation:rise .3s cubic-bezier(.2,0,0,1)}
+.sheet.plain{padding-top:24px}
+@keyframes rise{from{transform:translateY(40px) scale(.95);opacity:0}}
+.mascot{position:absolute;top:-44px;left:50%;margin-left:-48px;width:96px;height:96px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.mascot .eyes{display:flex;gap:14px}.mascot .eyes i{width:12px;height:15px;border-radius:6px;background:var(--ink)}
+.mascot .mouth{width:26px;height:12px;border-radius:0 0 13px 13px;background:var(--ink)}
+.mascot.sad .mouth{border-radius:13px 13px 0 0;height:8px}
+.sheet h3{margin:10px 0 0;font-family:var(--head);font-weight:700;font-size:34px;text-align:center}
+.sheet p{margin:6px 0 0;color:var(--muted);font-size:15px;text-align:center;line-height:1.45}
+.stars{display:flex;align-items:flex-end;gap:6px}
+.stars svg.off path{fill:#3A3C7A}
+.sheet .stats{padding:18px 0 0;width:100%}
+.sheet .stat{background:var(--bg)}
+.sheet .main{margin-top:20px;width:100%;height:58px;border-radius:18px;font-family:var(--head);font-weight:600;font-size:19px;display:flex;align-items:center;justify-content:center;gap:8px}
+.sheet .row{display:flex;gap:12px;margin-top:14px;width:100%}
+.sheet .row button{flex:1;height:50px;border-radius:16px;background:var(--surface-2);box-shadow:0 5px 0 var(--bg);--sh:var(--bg);font-weight:800;font-size:15px}
+.set{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+.set small{display:block;color:var(--muted);font-size:13px;font-weight:700}
+.switch{width:52px;height:32px;border-radius:16px;background:var(--surface-2);position:relative;flex:none;transition:.2s}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:.2s}
+.switch.on{background:var(--teal)}.switch.on::after{left:24px;background:#fff}
+.howto{margin:12px 20px 0;background:var(--surface);border-radius:16px;padding:12px 8px 12px 14px;display:flex;gap:10px;font-size:14px;line-height:1.45;color:#DADBFF}
+.howto.hide{display:none}
+.howto b{color:#fff}
 canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:20}
+.toast{position:fixed;left:50%;bottom:110px;transform:translate(-50%,20px);background:#fff;color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:800;font-size:14px;opacity:0;transition:.2s;z-index:30;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.trow{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:20px;padding:14px;margin:0 20px 12px}
+.trow .ic{width:48px;height:48px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 
-<svg style="display:none">
-  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
-  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
-  <symbol id="i-help" viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
-  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></symbol>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 10.5A5 5 0 0 1 7 12.5c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 0-6 1-9z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="restart" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></g></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></g></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></g></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><g fill="none" stroke="#2A1E00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></g></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#A9ACE0" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="swipe" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4" fill="none" stroke="#A9ACE0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="5"/><path d="M8 11v4M6 13h4M15 12h.01M17 14h.01"/></g></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></g></symbol>
 </svg>
 
-<!-- ================= HOME ================= -->
-<section class="screen on" id="home">
-  <div class="appbar large">
-    <div class="row"><button class="icon-btn" data-open="settings" aria-label="Settings"><svg class="i"><use href="#i-settings"/></svg></button></div>
-    <h1>Tiny Trio</h1>
-    <p>3 mini games for everyone</p>
-  </div>
-  <div class="content"><div class="wrap">
-    <button class="game-card" data-go="memory">
-      <div class="game-art" style="background:var(--primary-container);color:var(--on-primary-container)">🐶</div>
-      <div><h2>Memory Match</h2><p>Flip two cards. Find all the pairs.</p><span class="chip" id="homeMem">Not played yet</span></div>
-    </button>
-    <button class="game-card" data-go="ttt">
-      <div class="game-art" style="background:var(--error-container);color:var(--on-error-container)">✕○</div>
-      <div><h2>Tic-Tac-Toe</h2><p>Get three in a row. Play the phone or a friend.</p><span class="chip" id="homeTtt">Not played yet</span></div>
-    </button>
-    <button class="game-card" data-go="g2048">
-      <div class="game-art" style="background:var(--tertiary-container);color:var(--on-tertiary-container);font-size:24px">2048</div>
-      <div><h2>2048</h2><p>Swipe to join same numbers. Reach 2048!</p><span class="chip" id="home2048">Not played yet</span></div>
-    </button>
-    <div class="footer-note">Works offline · No ads · No sign-in</div>
-  </div></div>
-</section>
-
-<!-- ================= MEMORY ================= -->
-<section class="screen" id="memory">
-  <div class="appbar">
-    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
-    <h1>Memory Match</h1>
-    <button class="icon-btn" data-help="memory" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
-    <button class="icon-btn" id="memNew" aria-label="New game"><svg class="i"><use href="#i-refresh"/></svg></button>
-  </div>
-  <div class="content"><div class="wrap">
-    <div class="tip" data-tip="memory"><div class="t"><b>How to play:</b> Tap a card to flip it, then tap another. Same picture? They stay open. Find all pairs with the fewest moves.</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <div class="seg" id="memLevel"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
-    <div class="stats">
-      <div class="stat"><div class="k">Moves</div><div class="v" id="memMoves">0</div></div>
-      <div class="stat"><div class="k">Pairs</div><div class="v" id="memPairs">0/6</div></div>
-      <div class="stat"><div class="k">Time</div><div class="v" id="memTime">0:00</div></div>
-      <div class="stat hl"><div class="k">Best</div><div class="v" id="memBest">–</div></div>
+<!-- ============ HOME ============ -->
+<section class="screen on" id="home"><div class="col">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="buddy" style="width:40px;height:40px;border-radius:12px;background:var(--indigo);box-shadow:0 4px 0 var(--indigo-dk)"><i></i><i></i></div>
+      <div><div style="font-size:12px;color:var(--muted)" id="greet">Hello</div><div class="h" style="font-size:17px">Player</div></div>
     </div>
-    <div class="mem-grid" id="memGrid"></div>
-  </div></div>
-</section>
-
-<!-- ================= TIC TAC TOE ================= -->
-<section class="screen" id="ttt">
-  <div class="appbar">
-    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
-    <h1>Tic-Tac-Toe</h1>
-    <button class="icon-btn" data-help="ttt" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
-    <button class="icon-btn" id="tttNew" aria-label="New round"><svg class="i"><use href="#i-refresh"/></svg></button>
-  </div>
-  <div class="content"><div class="wrap">
-    <div class="tip" data-tip="ttt"><div class="t"><b>How to play:</b> Take turns tapping a square. The first to get <b>3 in a row</b> (across, down or diagonal) wins.</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <div class="seg" id="tttMode"><button data-v="easy">vs Phone · Easy</button><button data-v="hard">vs Phone · Hard</button><button data-v="pvp">2 Players</button></div>
-    <div class="stats">
-      <div class="stat"><div class="k" id="tttLabelX">You (✕)</div><div class="v" id="tttX">0</div></div>
-      <div class="stat"><div class="k">Draws</div><div class="v" id="tttD">0</div></div>
-      <div class="stat"><div class="k" id="tttLabelO">Phone (○)</div><div class="v" id="tttO">0</div></div>
+    <div style="display:flex;gap:8px">
+      <div class="pill" aria-label="Stars"><svg width="16" height="16" fill="#FFB938"><use href="#star"/></svg><span id="starCount">0</span></div>
+      <div class="pill" aria-label="Day streak"><svg width="16" height="16" fill="#FF6B5B"><use href="#flame"/></svg><span id="streak">1</span></div>
     </div>
-    <div class="status" id="tttStatus"></div>
-    <div class="ttt" id="tttGrid"></div>
-    <button class="btn tonal" id="tttAgain" style="visibility:hidden"><svg class="i"><use href="#i-refresh"/></svg>Play again</button>
-  </div></div>
-</section>
-
-<!-- ================= 2048 ================= -->
-<section class="screen" id="g2048">
-  <div class="appbar">
-    <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
-    <h1>2048</h1>
-    <button class="icon-btn" data-help="g2048" aria-label="How to play"><svg class="i"><use href="#i-help"/></svg></button>
-    <button class="icon-btn" id="g2048Undo" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
-    <button class="icon-btn" id="g2048New" aria-label="New game"><svg class="i"><use href="#i-refresh"/></svg></button>
   </div>
-  <div class="content"><div class="wrap">
-    <div class="tip" data-tip="g2048"><div class="t"><b>How to play:</b> Swipe up, down, left or right. All tiles slide. Two tiles with the <b>same number</b> join into one. Make a 2048 tile!</div><button class="icon-btn" data-tipclose aria-label="Close tip"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <div class="stats">
-      <div class="stat"><div class="k">Score</div><div class="v" id="gScore">0</div></div>
-      <div class="stat hl"><div class="k">Best</div><div class="v" id="gBest">0</div></div>
+  <div class="scroll">
+    <div style="display:flex;flex-direction:column;align-items:center;padding:10px 20px 4px">
+      <div style="position:relative;width:150px;height:92px" aria-hidden="true">
+        <div class="buddy" style="position:absolute;left:6px;top:18px;width:70px;height:70px;border-radius:20px;background:var(--indigo);box-shadow:0 6px 0 var(--indigo-dk);--g:10px;--ew:10px;--eh:13px"><i></i><i></i></div>
+        <div class="buddy" style="position:absolute;left:84px;top:40px;width:48px;height:48px;border-radius:15px;background:var(--coral);box-shadow:0 5px 0 var(--coral-dk)"><i></i><i></i></div>
+        <div class="buddy" style="position:absolute;left:96px;top:0;width:32px;height:32px;border-radius:10px;background:var(--teal);box-shadow:0 4px 0 var(--teal-dk);--g:5px;--ew:5px;--eh:6px"><i></i><i></i></div>
+      </div>
+      <h1 class="h" style="margin:12px 0 0;font-weight:700;font-size:36px;letter-spacing:-.5px">Tiny Trio</h1>
+      <p style="margin:2px 0 0;color:var(--muted);font-size:14px">Three little games. Endless fun.</p>
     </div>
-    <div class="g2048" id="gBoard"><div class="bg" id="gBg"></div><div class="tiles" id="gTiles"></div></div>
-  </div></div>
-</section>
 
-<!-- ================= DIALOGS ================= -->
-<div class="scrim" id="dlg"><div class="dialog">
-  <div class="ic" id="dlgIcon">🎉</div><h3 id="dlgTitle"></h3><p id="dlgText"></p>
-  <div class="actions" id="dlgActions"></div>
+    <button class="chunk" id="daily" style="margin:14px 20px 0;width:calc(100% - 40px);background:var(--amber);color:var(--amber-ink);border-radius:22px;padding:14px 16px;box-shadow:0 6px 0 var(--amber-dk);--sh:var(--amber-dk);display:flex;align-items:center;gap:14px;text-align:left">
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase" id="dailyTag">Daily challenge</div>
+        <div class="h" style="font-size:17px;margin-top:2px" id="dailyText">…</div>
+        <div style="margin-top:8px;height:8px;border-radius:4px;background:rgba(42,30,0,.18)"><div id="dailyBar" style="width:0;height:8px;border-radius:4px;background:var(--amber-ink)"></div></div>
+      </div>
+      <span style="width:48px;height:48px;border-radius:16px;background:var(--amber-ink);box-shadow:0 4px 0 #000;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" fill="#FFB938"><use href="#play"/></svg></span>
+    </button>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 20px 10px">
+      <h2 class="h" style="margin:0;font-size:19px">Pick a game</h2><span style="color:var(--muted);font-size:13px">3 games</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;padding:0 20px">
+      <button class="gcard chunk" data-go="memory" style="background:var(--indigo);box-shadow:0 6px 0 var(--indigo-dk);--sh:var(--indigo-dk)">
+        <div class="art" style="grid-template-columns:repeat(2,1fr)"><span style="background:#fff"></span><span style="background:var(--indigo-lt)"></span><span style="background:var(--indigo-lt)"></span><span style="background:#fff"></span></div>
+        <div><div class="name">Memory Match</div><div class="sub" id="homeMem">Find all the pairs</div></div>
+        <span class="go"><svg width="16" height="16" fill="#fff"><use href="#play"/></svg></span>
+      </button>
+      <button class="gcard chunk" data-go="ttt" style="background:var(--coral);box-shadow:0 6px 0 var(--coral-dk);--sh:var(--coral-dk)">
+        <div class="art" style="grid-template-columns:repeat(3,1fr);gap:3px">
+          <span style="background:#fff;color:var(--coral)">X</span><span style="background:rgba(255,255,255,.3)"></span><span style="background:rgba(255,255,255,.3)"></span>
+          <span style="background:rgba(255,255,255,.3)"></span><span style="background:#fff;color:var(--coral)">X</span><span style="background:#2A1E5C">O</span>
+          <span style="background:rgba(255,255,255,.3)"></span><span style="background:rgba(255,255,255,.3)"></span><span style="background:#fff;color:var(--coral)">X</span>
+        </div>
+        <div><div class="name">Tic-Tac-Toe</div><div class="sub" id="homeTtt">vs Phone or a friend</div></div>
+        <span class="go"><svg width="16" height="16" fill="#fff"><use href="#play"/></svg></span>
+      </button>
+      <button class="gcard chunk" data-go="g2048" style="background:var(--teal);box-shadow:0 6px 0 var(--teal-dk);--sh:var(--teal-dk)">
+        <div class="art" style="grid-template-columns:repeat(2,1fr)"><span style="background:#fff;color:var(--teal-dk)">2</span><span style="background:#FFE9B8;color:#7A4E00">4</span><span style="background:var(--amber);color:#3A2600">8</span><span style="background:#0C6E5C">16</span></div>
+        <div><div class="name">2048</div><div class="sub" id="home2048">Join the numbers</div></div>
+        <span class="go"><svg width="16" height="16" fill="#fff"><use href="#play"/></svg></span>
+      </button>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Main">
+    <button class="on" data-tab="home"><svg width="22" height="22"><use href="#i-play"/></svg>Play</button>
+    <button data-tab="trophies"><svg width="22" height="22"><use href="#i-trophy"/></svg>Trophies</button>
+    <button data-open="settings"><svg width="22" height="22"><use href="#i-gear"/></svg>Settings</button>
+  </nav>
+</div></section>
+
+<!-- ============ TROPHIES ============ -->
+<section class="screen" id="trophies"><div class="col">
+  <div class="topbar"><div style="width:44px"></div><div class="title"><div class="t">Trophies</div><div class="s">Your records</div></div><div style="width:44px"></div></div>
+  <div class="scroll" id="trophyList" style="padding-top:10px"></div>
+  <nav class="tabs" aria-label="Main">
+    <button data-tab="home"><svg width="22" height="22"><use href="#i-play"/></svg>Play</button>
+    <button class="on" data-tab="trophies"><svg width="22" height="22"><use href="#i-trophy"/></svg>Trophies</button>
+    <button data-open="settings"><svg width="22" height="22"><use href="#i-gear"/></svg>Settings</button>
+  </nav>
+</div></section>
+
+<!-- ============ MEMORY ============ -->
+<section class="screen" id="memory"><div class="col">
+  <div class="topbar">
+    <button class="sq chunk" data-back aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button>
+    <div class="title"><div class="t">Memory Match</div><div class="s" id="memSub">Easy</div></div>
+    <button class="sq chunk" data-help="memory" aria-label="How to play"><svg width="20" height="20"><use href="#help"/></svg></button>
+  </div>
+  <div class="howto" data-tip="memory"><div style="flex:1"><b>How to play:</b> tap a card, then another. Same picture? They stay open. Find every pair!</div><button data-tipclose aria-label="Close tip"><svg width="20" height="20"><use href="#close"/></svg></button></div>
+  <div class="seg" id="memLevel" style="grid-template-columns:repeat(3,1fr);--segc:var(--indigo);--segd:var(--indigo-dk)"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
+  <div class="stats">
+    <div class="stat"><div class="k">Moves</div><div class="v" id="memMoves">0</div></div>
+    <div class="stat"><div class="k">Time</div><div class="v" id="memTime">0:00</div></div>
+    <div class="stat hl"><div class="k">Best</div><div class="v" id="memBest">–</div></div>
+  </div>
+  <div style="padding:14px 20px 0">
+    <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:var(--muted);margin-bottom:6px"><span>Pairs found</span><span style="color:#fff" id="memPairs">0 / 6</span></div>
+    <div class="bar"><div id="memBar" style="width:0;background:var(--teal)"></div></div>
+  </div>
+  <div class="mgrid" id="memGrid"></div>
+  <div class="actions">
+    <button class="btn dark chunk" id="memNew"><svg width="18" height="18"><use href="#restart"/></svg>Restart</button>
+    <button class="btn chunk" id="memHint" style="background:var(--amber);color:var(--amber-ink);box-shadow:0 5px 0 var(--amber-dk);--sh:var(--amber-dk)"><svg width="18" height="18"><use href="#bulb"/></svg><span id="memHintTxt">Hint · 2</span></button>
+  </div>
+</div></section>
+
+<!-- ============ TIC TAC TOE ============ -->
+<section class="screen" id="ttt"><div class="col">
+  <div class="topbar">
+    <button class="sq chunk" data-back aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button>
+    <div class="title"><div class="t">Tic-Tac-Toe</div><div class="s" style="color:#FF9A8F">3 in a row wins</div></div>
+    <button class="sq chunk" data-help="ttt" aria-label="How to play"><svg width="20" height="20"><use href="#help"/></svg></button>
+  </div>
+  <div class="seg" id="tttMode" role="radiogroup" style="grid-template-columns:repeat(3,1fr);--segc:var(--coral);--segd:var(--coral-dk)"><button data-v="easy">Easy</button><button data-v="hard">Hard</button><button data-v="pvp">2 Players</button></div>
+  <div class="vs">
+    <div class="player" id="pX" style="--pc:var(--indigo)"><div class="av buddy" style="background:var(--indigo);--ew:6px;--eh:8px"><i></i><i></i></div><div><div class="n" id="nX">You · X</div><div class="sc" id="sX">0</div></div></div>
+    <div class="h" style="font-size:16px;color:var(--muted)">VS</div>
+    <div class="player" id="pO" style="--pc:var(--coral);justify-content:flex-end"><div style="text-align:right"><div class="n" id="nO">Bot · O</div><div class="sc" id="sO">0</div></div><div class="av buddy" style="background:var(--coral);--ew:8px;--eh:4px"><i></i><i></i></div></div>
+  </div>
+  <div class="turnmsg" id="tttMsg"></div>
+  <div class="tboard" id="tttBoard"></div>
+  <div style="text-align:center;color:var(--muted);font-size:13px;padding-top:12px" id="tttDraws">Draws: 0</div>
+  <div class="actions">
+    <button class="btn dark chunk" id="tttUndo"><svg width="18" height="18"><use href="#undo"/></svg>Undo</button>
+    <button class="btn chunk" id="tttNew" style="background:var(--coral);box-shadow:0 5px 0 var(--coral-dk);--sh:var(--coral-dk)"><svg width="18" height="18"><use href="#restart"/></svg>New round</button>
+  </div>
+</div></section>
+
+<!-- ============ 2048 ============ -->
+<section class="screen" id="g2048"><div class="col">
+  <div class="topbar">
+    <button class="sq chunk" data-back aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button>
+    <div class="h" style="font-weight:700;font-size:26px;letter-spacing:1px">2048</div>
+    <button class="sq chunk" data-help="g2048" aria-label="How to play"><svg width="20" height="20"><use href="#help"/></svg></button>
+  </div>
+  <div class="howto" data-tip="g2048"><div style="flex:1"><b>How to play:</b> swipe to slide all tiles. Two same numbers touch → they join. Make 2048!</div><button data-tipclose aria-label="Close tip"><svg width="20" height="20"><use href="#close"/></svg></button></div>
+  <div style="display:flex;gap:10px;padding:12px 20px 0">
+    <div class="stat" style="flex:1;text-align:left;padding:10px 14px;border-radius:18px"><div class="k">Score</div><div class="v" style="font-size:28px" id="gScore">0</div></div>
+    <div class="stat" style="flex:1;text-align:left;padding:10px 14px;border-radius:18px;background:var(--teal);box-shadow:0 5px 0 var(--teal-dk)"><div class="k" style="color:#0A3D33">Best</div><div class="v" style="font-size:28px" id="gBest">0</div></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;padding:14px 20px 0">
+    <div style="font-size:13px;font-weight:800;color:var(--muted)">Goal</div>
+    <div class="bar" style="flex:1;height:10px"><div id="gGoal" style="width:0;background:var(--amber)"></div></div>
+    <div style="font-size:13px;font-weight:800" id="gGoalTxt">2 → 2048</div>
+  </div>
+  <div class="gboard" id="gBoard"><div class="layer" id="gBg"></div><div class="layer" id="gTiles"></div></div>
+  <div class="hint"><svg width="18" height="18"><use href="#swipe"/></svg>Swipe to join matching numbers</div>
+  <div class="actions">
+    <button class="btn dark chunk" id="gUndo"><svg width="18" height="18"><use href="#undo"/></svg>Undo</button>
+    <button class="btn chunk" id="gNew" style="background:var(--teal);box-shadow:0 5px 0 var(--teal-dk);--sh:var(--teal-dk)"><svg width="18" height="18"><use href="#restart"/></svg>New game</button>
+  </div>
+</div></section>
+
+<!-- ============ RESULT / DIALOG ============ -->
+<div class="scrim" id="dlg"><div class="sheet" id="dlgSheet">
+  <div class="mascot" id="dlgMascot"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div>
+  <div class="stars" id="dlgStars"></div>
+  <h3 id="dlgTitle"></h3><p id="dlgText"></p>
+  <div class="stats" id="dlgStats"></div>
+  <button class="main chunk" id="dlgMain"></button>
+  <div class="row" id="dlgRow"></div>
 </div></div>
 
-<div class="scrim" id="settings"><div class="dialog">
-  <h3 style="text-align:left;margin-top:0">Settings</h3>
-  <div class="set-row"><div>Theme<small id="themeLabel">System default</small></div>
-    <div class="seg" id="themeSeg" style="width:170px;margin:0;height:36px"><button data-v="system" aria-label="System">Auto</button><button data-v="light">☀</button><button data-v="dark">☾</button></div></div>
-  <div class="set-row"><div>Vibration<small>Short buzz on moves and wins</small></div><div class="switch" id="hapticSw"></div></div>
-  <div class="set-row"><div>Show tips<small>"How to play" cards in each game</small></div><div class="switch" id="tipsSw"></div></div>
-  <div class="actions"><button class="btn text" data-close>Done</button></div>
+<div class="scrim" id="settings"><div class="sheet plain">
+  <h3 style="margin:0 0 8px;font-size:28px">Settings</h3>
+  <button class="set" id="sndSw"><div>Sounds<small>Pops, flips and cheers</small></div><span class="switch"></span></button>
+  <button class="set" id="vibSw"><div>Vibration<small>Little buzz on moves and wins</small></div><span class="switch"></span></button>
+  <button class="set" id="tipSw"><div>How-to tips<small>Show tips in each game</small></div><span class="switch"></span></button>
+  <button class="main chunk" data-close style="background:var(--indigo);box-shadow:0 6px 0 var(--indigo-dk);--sh:var(--indigo-dk)">Done</button>
+  <p style="font-size:12px;margin-top:14px">Tiny Trio works offline. No ads, no sign-in, no data collected.</p>
 </div></div>
 
 <canvas id="confetti"></canvas>
-<div class="snack" id="snack"></div>
+<div class="toast" id="toast"></div>
 
 <script>
-// ================= storage & settings =================
-const store = {
-  get(k, d){ try{ const v = localStorage.getItem("tt_"+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem("tt_"+k, JSON.stringify(v)); }catch(e){} }
-};
-const S = Object.assign({theme:"system", haptic:true, tips:true, tipsSeen:{}}, store.get("settings", {}));
-const saveS = () => store.set("settings", S);
-const $ = id => document.getElementById(id);
-const fmt = s => Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
-const buzz = ms => { if(S.haptic && navigator.vibrate) try{ navigator.vibrate(ms); }catch(e){} };
-function snack(msg){ const s = $("snack"); s.textContent = msg; s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 2200); }
+// ---------- storage ----------
+const store={get(k,d){try{const v=localStorage.getItem("tt_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("tt_"+k,JSON.stringify(v))}catch(e){}}};
+const S=Object.assign({sound:true,haptic:true,tips:true,tipsSeen:{}},store.get("settings",{}));
+const saveS=()=>store.set("settings",S);
+const $=id=>document.getElementById(id);
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const buzz=ms=>{if(S.haptic&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),1800)}
 
-const darkMQ = matchMedia("(prefers-color-scheme: dark)");
-function applyTheme(){
-  const dark = S.theme === "dark" || (S.theme === "system" && darkMQ.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name=theme-color]').content = dark ? "#131314" : "#F8FAFD";
-  $("themeLabel").textContent = {system:"System default", light:"Light", dark:"Dark"}[S.theme];
-  document.querySelectorAll("#themeSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === S.theme));
-}
-darkMQ.addEventListener?.("change", applyTheme);
-applyTheme();
+// ---------- tiny sound (WebAudio; on Android use SoundPool with short .ogg files) ----------
+let actx=null;
+function tone(f,d=0.08,type="sine",v=0.06){if(!S.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+const sfx={tap:()=>tone(520,.05),flip:()=>tone(660,.06,"triangle"),match:()=>{tone(784,.08);setTimeout(()=>tone(1046,.1),70)},miss:()=>tone(220,.1,"triangle"),win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.14,"triangle",.08),i*110)),lose:()=>[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.16,"triangle"),i*120))};
 
-// ================= navigation =================
-const stack = ["home"];
-function go(id){
-  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
-  if(id !== stack[stack.length-1]) stack.push(id);
-  if(id === "home") renderHome();
-  if(id === "memory") Memory.open();
-  if(id === "ttt") TTT.open();
-  if(id === "g2048") G.open();
-  if(id !== "memory") Memory.pause();
-  try{ if(id !== "home") history.pushState({id}, ""); }catch(e){}
-}
-function back(){
-  if(stack.length <= 1) return;
-  stack.pop(); const id = stack[stack.length-1];
-  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
-  if(id === "home") renderHome();
-  Memory.pause();
-}
-addEventListener("popstate", () => { if(document.querySelector(".scrim.on")) closeAll(); else back(); });
-document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
-document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => { try{ history.back(); }catch(e){ back(); } });
+// ---------- progress: stars, streak, daily ----------
+const P=Object.assign({stars:0,streak:0,lastDay:null,daily:{}},store.get("progress",{}));
+const today=()=>new Date().toISOString().slice(0,10);
+(function streak(){const t=today();if(P.lastDay!==t){const y=new Date(Date.now()-864e5).toISOString().slice(0,10);P.streak=P.lastDay===y?P.streak+1:1;P.lastDay=t;store.set("progress",P)}})();
+function addStars(n){P.stars+=n;store.set("progress",P)}
+const DAILIES=[
+  {id:"mem",text:"Clear Memory Medium in 24 moves",game:"memory",goal:1},
+  {id:"tttwin",text:"Beat the bot 3 times on Easy",game:"ttt",goal:3},
+  {id:"t256",text:"Make a 256 tile in 2048",game:"g2048",goal:1},
+  {id:"memhard",text:"Clear Memory Hard in 40 moves",game:"memory",goal:1},
+  {id:"t512",text:"Make a 512 tile in 2048",game:"g2048",goal:1}
+];
+const dayIndex=Math.floor(Date.now()/864e5)%DAILIES.length;
+const D=DAILIES[dayIndex];
+function dailyProg(){const d=P.daily[today()]||{n:0,done:false};return d}
+function dailyEvent(id,ok=true){if(id!==D.id||!ok)return;const d=dailyProg();if(d.done)return;d.n++;if(d.n>=D.goal){d.done=true;addStars(5);setTimeout(()=>toast("Daily challenge done! +5 stars"),900)}P.daily={[today()]:d};store.set("progress",P)}
+$("daily").onclick=()=>go(D.game);
 
-function closeAll(){ document.querySelectorAll(".scrim").forEach(s => s.classList.remove("on")); }
-document.querySelectorAll(".scrim").forEach(s => s.addEventListener("click", e => { if(e.target === s && s.id === "settings") closeAll(); }));
-document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeAll);
+// ---------- navigation ----------
+const stack=["home"];
+function showOnly(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));if(id==="home")renderHome();if(id==="trophies")renderTrophies()}
+function go(id){if(id==="home"||id==="trophies"){stack.length=1;stack[0]=id;showOnly(id);return}stack.push(id);showOnly(id);({memory:Memory,ttt:TTT,g2048:G})[id].open();try{history.pushState({id},"")}catch(e){}}
+function back(){Memory.pause();if(stack.length>1)stack.pop();showOnly(stack[stack.length-1])}
+addEventListener("popstate",()=>{if(document.querySelector(".scrim.on"))closeAll();else back()});
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{sfx.tap();go(b.dataset.go)});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{sfx.tap();go(b.dataset.tab)});
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{sfx.tap();try{history.back()}catch(e){back()}});
+function closeAll(){document.querySelectorAll(".scrim").forEach(s=>s.classList.remove("on"))}
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeAll);
+$("settings").addEventListener("click",e=>{if(e.target.id==="settings")closeAll()});
 
-// dialog helper: actions = [{label, style, fn}]
-function dialog(icon, title, text, actions){
-  $("dlgIcon").textContent = icon; $("dlgTitle").textContent = title; $("dlgText").innerHTML = text;
-  const a = $("dlgActions"); a.innerHTML = "";
-  actions.forEach(x => { const b = document.createElement("button"); b.className = "btn " + (x.style || "text"); b.textContent = x.label;
-    b.onclick = () => { closeAll(); x.fn && x.fn(); }; a.appendChild(b); });
-  $("dlg").classList.add("on");
-}
-
-// settings dialog
-document.querySelector('[data-open="settings"]').onclick = () => {
-  $("hapticSw").classList.toggle("on", S.haptic); $("tipsSw").classList.toggle("on", S.tips); $("settings").classList.add("on");
-};
-document.querySelectorAll("#themeSeg button").forEach(b => b.onclick = () => { S.theme = b.dataset.v; saveS(); applyTheme(); });
-$("hapticSw").onclick = () => { S.haptic = !S.haptic; $("hapticSw").classList.toggle("on", S.haptic); saveS(); };
-$("tipsSw").onclick = () => { S.tips = !S.tips; $("tipsSw").classList.toggle("on", S.tips); if(S.tips) S.tipsSeen = {}; saveS(); refreshTips(); };
-
-// tips (how to play)
-function refreshTips(){ document.querySelectorAll("[data-tip]").forEach(t => t.classList.toggle("hide", !S.tips || !!S.tipsSeen[t.dataset.tip])); }
-document.querySelectorAll("[data-tipclose]").forEach(b => b.onclick = () => { S.tipsSeen[b.closest("[data-tip]").dataset.tip] = true; saveS(); refreshTips(); });
-const HELP = {
-  memory: ["🃏","Memory Match","Tap a card to see its picture, then tap a second card.<br><br>If both pictures are the <b>same</b>, they stay open.<br>If not, they turn back over. Try to remember where they are!<br><br>Find every pair to win."],
-  ttt: ["✕","Tic-Tac-Toe","You are ✕. Tap any empty square.<br><br>Then ○ takes a turn.<br><br>Get <b>3 of your marks in a line</b> — across, down or corner to corner — to win."],
-  g2048: ["🔢","2048","<b>Swipe</b> in any direction (or use arrow keys). Every tile slides that way.<br><br>When two tiles with the <b>same number</b> touch, they join: 2+2 → 4, 4+4 → 8…<br><br>A new tile appears after each move. Reach <b>2048</b> to win. The game ends when the board is full."]
-};
-document.querySelectorAll("[data-help]").forEach(b => b.onclick = () => { const h = HELP[b.dataset.help]; dialog(h[0], h[1], h[2], [{label:"Got it", style:"filled"}]); });
+// ---------- settings ----------
+function syncSw(){$("sndSw").lastElementChild.classList.toggle("on",S.sound);$("vibSw").lastElementChild.classList.toggle("on",S.haptic);$("tipSw").lastElementChild.classList.toggle("on",S.tips)}
+document.querySelectorAll('[data-open="settings"]').forEach(b=>b.onclick=()=>{syncSw();$("settings").classList.add("on")});
+$("sndSw").onclick=()=>{S.sound=!S.sound;saveS();syncSw();sfx.tap()};
+$("vibSw").onclick=()=>{S.haptic=!S.haptic;saveS();syncSw();buzz(20)};
+$("tipSw").onclick=()=>{S.tips=!S.tips;if(S.tips)S.tipsSeen={};saveS();syncSw();refreshTips()};
+function refreshTips(){document.querySelectorAll("[data-tip]").forEach(t=>t.classList.toggle("hide",!S.tips||!!S.tipsSeen[t.dataset.tip]))}
+document.querySelectorAll("[data-tipclose]").forEach(b=>b.onclick=()=>{S.tipsSeen[b.closest("[data-tip]").dataset.tip]=true;saveS();refreshTips();Memory.fit()});
 refreshTips();
 
-// ================= home =================
+// ---------- result / info dialog ----------
+const starSvg=(sz,on)=>`<svg width="${sz}" height="${sz}" class="${on?"":"off"}" fill="#FFB938"><use href="#star"/></svg>`;
+function dialog({mood="happy",color="var(--amber)",ink="var(--amber-ink)",shadow="var(--amber-dk)",stars=null,title,text,stats=[],main,mainColor="var(--teal)",mainShadow="var(--teal-dk)",row=[]}){
+  const m=$("dlgMascot");m.className="mascot"+(mood==="sad"?" sad":"");m.style.background=color;m.style.boxShadow="0 7px 0 "+shadow;m.style.setProperty("--ink",ink);
+  $("dlgStars").innerHTML=stars===null?"":starSvg(46,stars>=1)+starSvg(62,stars>=2)+starSvg(46,stars>=3);
+  $("dlgTitle").textContent=title;$("dlgText").innerHTML=text||"";
+  $("dlgStats").style.display=stats.length?"grid":"none";
+  $("dlgStats").innerHTML=stats.map(([k,v,c])=>`<div class="stat"><div class="k">${k}</div><div class="v" style="${c?"color:"+c:""}">${v}</div></div>`).join("");
+  const mb=$("dlgMain");mb.innerHTML=main.label+(main.arrow?'<svg width="18" height="18"><use href="#arrow"/></svg>':"");mb.style.background=mainColor;mb.style.boxShadow="0 6px 0 "+mainShadow;mb.style.setProperty("--sh",mainShadow);mb.onclick=()=>{closeAll();main.fn&&main.fn()};
+  $("dlgRow").innerHTML="";row.forEach(r=>{const b=document.createElement("button");b.className="chunk";b.textContent=r.label;b.onclick=()=>{closeAll();r.fn&&r.fn()};$("dlgRow").appendChild(b)});
+  $("dlgRow").style.display=row.length?"flex":"none";
+  $("dlg").classList.add("on");
+}
+const HELP={
+  memory:["Memory Match","Tap a card to see its picture, then tap another.<br>Same picture? They stay open.<br>Different? They flip back — remember where they were!<br>Find every pair to win."],
+  ttt:["Tic-Tac-Toe","You are <b style='color:#8E91FF'>X</b>. Tap an empty square, then the other player goes.<br>Get <b>3 in a row</b> — across, down or corner to corner — to win."],
+  g2048:["2048","<b>Swipe</b> any direction. All tiles slide.<br>Two tiles with the <b>same number</b> join: 2+2 → 4, 4+4 → 8…<br>A new tile appears after every move. Reach <b>2048</b>!"]
+};
+document.querySelectorAll("[data-help]").forEach(b=>b.onclick=()=>{const h=HELP[b.dataset.help];dialog({mood:"happy",color:"var(--indigo)",ink:"#fff",shadow:"var(--indigo-dk)",title:h[0],text:h[1],main:{label:"Got it"},mainColor:"var(--indigo)",mainShadow:"var(--indigo-dk)"})});
+
+// ---------- confetti ----------
+function confetti(){const cv=$("confetti"),cx=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;const cols=["#5B5FEF","#FF6B5B","#14B89A","#FFB938","#8E91FF"];
+  const p=Array.from({length:130},()=>({x:innerWidth/2,y:innerHeight*.3,vx:(Math.random()-.5)*14,vy:-Math.random()*13-4,s:6+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:cols[Math.floor(Math.random()*cols.length)]}));
+  let t=0;(function f(){cx.clearRect(0,0,cv.width,cv.height);p.forEach(q=>{q.vy+=.33;q.x+=q.vx;q.y+=q.vy;q.r+=q.vr;cx.save();cx.translate(q.x,q.y);cx.rotate(q.r);cx.fillStyle=q.c;cx.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);cx.restore()});if(++t<150)requestAnimationFrame(f);else cx.clearRect(0,0,cv.width,cv.height)})()}
+
+// ---------- home & trophies ----------
 function renderHome(){
-  const mb = store.get("memBest", {});
-  const mk = Object.keys(mb);
-  $("homeMem").textContent = mk.length ? "Best: " + (mb.easy ?? mb.medium ?? mb.hard) + " moves" : "Not played yet";
-  const t = store.get("tttScore", null);
-  $("homeTtt").textContent = t ? `Wins ${t.x} · Draws ${t.d} · Losses ${t.o}` : "Not played yet";
-  const g = store.get("g2048Best", 0);
-  $("home2048").textContent = g ? "Best score: " + g.toLocaleString() : "Not played yet";
+  const h=new Date().getHours();$("greet").textContent=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+  $("starCount").textContent=P.stars;$("streak").textContent=P.streak;
+  const d=dailyProg();$("dailyText").textContent=D.text;$("dailyBar").style.width=Math.min(100,d.n/D.goal*100)+"%";$("dailyTag").textContent=d.done?"Daily challenge · done!":"Daily challenge · +5 stars";
+  const mb=store.get("memBest",{});const lv=["easy","medium","hard"].find(l=>mb[l]!==undefined);
+  $("homeMem").textContent=lv?`Best: ${mb[lv]} moves · ${lv[0].toUpperCase()+lv.slice(1)}`:"Find all the pairs";
+  const t=store.get("tttScore",null);$("homeTtt").textContent=t&&(t.x+t.o+t.d)?`${t.x} ${t.x===1?"win":"wins"} · vs Phone or friend`:"vs Phone or a friend";
+  const g=store.get("g2048Best",0);$("home2048").textContent=g?"Best score: "+g.toLocaleString():"Join the numbers";
 }
+function renderTrophies(){
+  const mb=store.get("memBest",{}),t=store.get("tttScore",{x:0,d:0,o:0}),g=store.get("g2048Best",0),gt=store.get("g2048Top",0);
+  const row=(bg,sh,icon,title,sub)=>`<div class="trow"><div class="ic" style="background:${bg};box-shadow:0 4px 0 ${sh}">${icon}</div><div><div class="h" style="font-size:17px">${title}</div><div style="color:var(--muted);font-size:13px">${sub}</div></div></div>`;
+  const st='<svg width="24" height="24" fill="#2A1E00"><use href="#star"/></svg>',fl='<svg width="24" height="24" fill="#fff"><use href="#flame"/></svg>';
+  $("trophyList").innerHTML=
+    row("var(--amber)","var(--amber-dk)",st,P.stars+" stars","Earned from wins and daily challenges")+
+    row("var(--coral)","var(--coral-dk)",fl,P.streak+" day streak","Play every day to keep it going")+
+    row("var(--indigo)","var(--indigo-dk)",'<span class="h" style="font-size:18px">M</span>',"Memory Match",`Best moves — Easy ${mb.easy??"–"} · Medium ${mb.medium??"–"} · Hard ${mb.hard??"–"}`)+
+    row("var(--coral)","var(--coral-dk)",'<span class="h" style="font-size:18px">X</span>',"Tic-Tac-Toe",`${t.x} ${t.x===1?"win":"wins"} · ${t.d} ${t.d===1?"draw":"draws"} · ${t.o} ${t.o===1?"loss":"losses"} vs Phone`)+
+    row("var(--teal)","var(--teal-dk)",'<span class="h" style="font-size:15px">2048</span>',"2048",`Best score ${g.toLocaleString()} · Biggest tile ${gt||"–"}`);
+}
+
+// ---------- MEMORY ----------
+const Memory=(()=>{
+  const SH={star:'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z',heart:'M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z',moon:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',drop:'M12 2.5s7 7.6 7 12.5a7 7 0 0 1-14 0c0-4.9 7-12.5 7-12.5z',diamond:'M12 2l9 10-9 10-9-10z',circle:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z',tri:'M12 3l10 18H2z',square:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'};
+  const COL=["#FFB938","#FF6B5B","#5B5FEF","#14B89A","#4FA3FF","#B57BFF","#FF8FC7","#7BC86C","#FF9A3C","#2FC6D6"];
+  const LV={easy:{cols:3,pairs:6,par:10},medium:{cols:4,pairs:8,par:14},hard:{cols:4,pairs:10,par:18}};
+  let level=store.get("memLevel","easy"),deck=[],open=[],matched=0,moves=0,secs=0,timer=null,lock=false,started=false,hints=2;
+  function fit(){const L=LV[level],rows=L.pairs*2/L.cols,g=$("memGrid");g.style.gridTemplateColumns=`repeat(${L.cols},1fr)`;
+    const avail=innerHeight-g.getBoundingClientRect().top-100;const byH=((avail-(rows-1)*10)/rows)*.75*L.cols+(L.cols-1)*10+40;g.style.maxWidth=Math.max(240,Math.min(level==="easy"?340:440,byH))+"px"}
+  function start(){
+    const L=LV[level],names=Object.keys(SH).sort(()=>Math.random()-.5).slice(0,L.pairs);
+    const pick=names.map((n,i)=>({n,c:COL[i]}));deck=[...pick,...pick].sort(()=>Math.random()-.5);
+    open=[];matched=0;moves=0;secs=0;lock=false;started=false;hints=2;stop();
+    const g=$("memGrid");g.innerHTML="";
+    deck.forEach((d,i)=>{const b=document.createElement("button");b.className="mcard";b.setAttribute("aria-label","Hidden card");
+      b.innerHTML=`<div class="in"><div class="f back"></div><div class="f front"><svg viewBox="0 0 24 24"><path d="${SH[d.n]}" fill="${d.c}"/></svg></div></div>`;b.onclick=()=>flip(i,b);g.appendChild(b)});
+    document.querySelectorAll("#memLevel button").forEach(b=>b.classList.toggle("on",b.dataset.v===level));
+    $("memSub").textContent=level[0].toUpperCase()+level.slice(1);fit();hud()}
+  function hud(){const L=LV[level];$("memMoves").textContent=moves;$("memTime").textContent=fmt(secs);$("memPairs").textContent=matched+" / "+L.pairs;$("memBar").style.width=matched/L.pairs*100+"%";
+    const b=store.get("memBest",{})[level];$("memBest").textContent=b??"–";$("memHintTxt").textContent="Hint · "+hints;$("memHint").disabled=hints<=0}
+  function stop(){clearInterval(timer);timer=null}
+  function run(){stop();timer=setInterval(()=>{if(!document.hidden){secs++;$("memTime").textContent=fmt(secs)}},1000)}
+  function flip(i,el){if(lock||el.classList.contains("up")||el.classList.contains("done"))return;if(!started){started=true;run()}
+    el.classList.add("up");el.setAttribute("aria-label",deck[i].n);open.push([i,el]);sfx.flip();buzz(8);if(open.length<2)return;moves++;lock=true;
+    const[[a,ea],[b,eb]]=open;
+    if(deck[a].n===deck[b].n){setTimeout(()=>{[ea,eb].forEach(e=>{e.classList.remove("up");e.classList.add("done")});open=[];lock=false;matched++;sfx.match();buzz(20);hud();if(matched===LV[level].pairs)win()},300)}
+    else setTimeout(()=>{[ea,eb].forEach(e=>{e.classList.remove("up");e.setAttribute("aria-label","Hidden card")});open=[];lock=false;sfx.miss()},800);hud()}
+  function hint(){if(hints<=0||lock)return;const cards=[...$("memGrid").children];const idx=deck.map((d,i)=>i).filter(i=>!cards[i].classList.contains("done")&&!cards[i].classList.contains("up"));
+    if(!idx.length)return;const first=idx[0],pair=idx.find(i=>i!==first&&deck[i].n===deck[first].n);hints--;hud();lock=true;
+    [first,pair].forEach(i=>cards[i].classList.add("up"));setTimeout(()=>{[first,pair].forEach(i=>cards[i].classList.remove("up"));lock=false},900)}
+  function win(){stop();const L=LV[level],best=store.get("memBest",{}),prev=best[level],isBest=prev===undefined||moves<prev;if(isBest){best[level]=moves;store.set("memBest",best)}
+    const stars=moves<=L.par?3:moves<=L.par*1.5?2:1;addStars(stars);
+    if(level==="medium"&&moves<=24)dailyEvent("mem");if(level==="hard"&&moves<=40)dailyEvent("memhard");hud();sfx.win();buzz([30,40,30]);
+    const nextLv={easy:"medium",medium:"hard",hard:"hard"}[level];
+    setTimeout(()=>{confetti();dialog({stars,title:["Nice!","Great job!","Awesome!"][stars-1],text:`You found all ${L.pairs} pairs.${isBest?" New personal best!":""}`,
+      stats:[["Moves",moves],["Time",fmt(secs)],["Stars","+"+stars,"#FFB938"]],
+      main:{label:level==="hard"?"Play again":"Next level",arrow:true,fn:()=>{level=nextLv;store.set("memLevel",level);start()}},
+      row:[{label:"Play again",fn:start},{label:"Home",fn:()=>history.back()}]})},500)}
+  document.querySelectorAll("#memLevel button").forEach(b=>b.onclick=()=>{sfx.tap();level=b.dataset.v;store.set("memLevel",level);start()});
+  $("memNew").onclick=()=>{sfx.tap();start()};$("memHint").onclick=hint;
+  addEventListener("resize",()=>{if($("memory").classList.contains("on"))fit()});
+  return{open:start,pause:stop,fit}})();
+
+// ---------- TIC-TAC-TOE ----------
+const TTT=(()=>{
+  const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let mode=store.get("tttMode","easy"),b=[],turn="X",over=false,firstX=true,busy=false,last=-1,moves=[];
+  let score=store.get("tttScore",{x:0,d:0,o:0}),pvp={x:0,d:0,o:0};
+  const XS='<svg viewBox="0 0 24 24" fill="none" stroke="#5B5FEF" stroke-width="3.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const OS='<svg viewBox="0 0 24 24" fill="none" stroke="#FF6B5B" stroke-width="3.6"><circle cx="12" cy="12" r="7"/></svg>';
+  const winner=s=>{for(const l of LINES)if(s[l[0]]&&s[l[0]]===s[l[1]]&&s[l[0]]===s[l[2]])return{p:s[l[0]],line:l};return s.every(Boolean)?{p:"D"}:null};
+  function minimax(s,p){const w=winner(s);if(w)return[w.p==="O"?10:w.p==="X"?-10:0,-1];let best=p==="O"?[-99,-1]:[99,-1];
+    for(let i=0;i<9;i++)if(!s[i]){s[i]=p;const[sc]=minimax(s,p==="O"?"X":"O");s[i]=null;const a=sc>0?sc-1:sc<0?sc+1:0;if(p==="O"?a>best[0]:a<best[0])best=[a,i]}return best}
+  function botMove(){const free=b.map((v,i)=>v?-1:i).filter(i=>i>=0);if(mode==="hard")return minimax([...b],"O")[1];
+    for(const p of["O","X"])for(const i of free){const s=[...b];s[i]=p;const w=winner(s);if(w&&w.p===p&&(p==="O"||Math.random()<.5))return i}
+    return free[Math.floor(Math.random()*free.length)]}
+  function newRound(){b=Array(9).fill(null);over=false;busy=false;last=-1;moves=[];turn=firstX?"X":"O";firstX=!firstX;render();if(mode!=="pvp"&&turn==="O")botTurn()}
+  function botTurn(){busy=true;render();setTimeout(()=>{place(botMove());busy=false;render()},500)}
+  function place(i){if(over||b[i])return;b[i]=turn;last=i;moves.push(i);sfx.tap();buzz(10);const w=winner(b);if(w)end(w);else turn=turn==="X"?"O":"X";render()}
+  function end(w){over=true;const sc=mode==="pvp"?pvp:score;if(w.p==="X")sc.x++;else if(w.p==="O")sc.o++;else sc.d++;if(mode!=="pvp")store.set("tttScore",score);
+    const youWin=w.p==="X"&&mode!=="pvp",pvpWin=mode==="pvp"&&w.p!=="D";
+    if(youWin){addStars(mode==="hard"?3:1);if(mode==="easy")dailyEvent("tttwin")}
+    setTimeout(()=>{if(youWin||pvpWin){sfx.win();buzz([30,40,30]);confetti()}else if(w.p==="O")sfx.lose();
+      const name=w.p==="D"?"":mode==="pvp"?("Player "+(w.p==="X"?"X":"O")):(w.p==="X"?"You":"Bot");
+      dialog({mood:w.p==="O"&&mode!=="pvp"?"sad":"happy",color:w.p==="O"?"var(--coral)":w.p==="D"?"var(--indigo)":"var(--amber)",ink:w.p==="X"&&mode!=="pvp"||pvpWin?"var(--amber-ink)":"#fff",shadow:w.p==="O"?"var(--coral-dk)":w.p==="D"?"var(--indigo-dk)":"var(--amber-dk)",
+        stars:youWin?(mode==="hard"?3:1):null,title:w.p==="D"?"It's a draw!":youWin?"You win!":mode==="pvp"?name+" wins!":"Bot wins!",
+        text:w.p==="O"&&mode!=="pvp"?"So close! Try again — you've got this.":youWin?(mode==="hard"?"You beat the Hard bot! +3 stars":"+1 star"):"",
+        main:{label:"Play again",arrow:true,fn:newRound},mainColor:"var(--coral)",mainShadow:"var(--coral-dk)",row:[{label:"Home",fn:()=>history.back()}]})},650)}
+  function undo(){if(busy||!moves.length)return;if(over){toast("Round over — start a new one");return}
+    if(mode!=="pvp"&&!moves.some(i=>b[i]==="X"))return;const n=mode==="pvp"?1:2;
+    for(let k=0;k<n&&moves.length;k++){const i=moves.pop();b[i]=null}turn=mode==="pvp"?(turn==="X"?"O":"X"):"X";last=-1;render()}
+  function render(){const g=$("tttBoard"),w=over?winner(b):null;g.innerHTML="";
+    b.forEach((v,i)=>{const c=document.createElement("button");c.setAttribute("aria-label",v||"Empty square");if(v){c.classList.add("filled");c.innerHTML=v==="X"?XS:OS;if(i===last)c.firstChild.classList.add("new")}
+      if(w&&w.line&&w.line.includes(i))c.classList.add("win");c.onclick=()=>{if(busy||over||b[i])return;if(mode!=="pvp"&&turn!=="X")return;place(i);if(mode!=="pvp"&&!over)botTurn()};g.appendChild(c)});
+    const sc=mode==="pvp"?pvp:score;$("sX").textContent=sc.x;$("sO").textContent=sc.o;$("tttDraws").textContent="Draws: "+sc.d;
+    $("nX").textContent=mode==="pvp"?"Player · X":"You · X";$("nO").textContent=mode==="pvp"?"Player · O":"Bot · O";
+    $("pX").classList.toggle("turn",!over&&turn==="X");$("pO").classList.toggle("turn",!over&&turn==="O");
+    $("tttMsg").innerHTML=over?"&nbsp;":mode==="pvp"?`Player <span style="color:${turn==="X"?"#8E91FF":"#FF9A8F"}">${turn}</span>'s turn`:turn==="O"?'<span style="color:#FF9A8F">Bot is thinking…</span>':'Your turn <span style="color:#8E91FF">— place your X</span>';
+    $("tttUndo").disabled=!moves.length||over||busy;
+    document.querySelectorAll("#tttMode button").forEach(x=>{x.classList.toggle("on",x.dataset.v===mode);x.setAttribute("aria-checked",x.dataset.v===mode)})}
+  document.querySelectorAll("#tttMode button").forEach(x=>x.onclick=()=>{sfx.tap();mode=x.dataset.v;store.set("tttMode",mode);firstX=true;newRound()});
+  $("tttNew").onclick=newRound;$("tttUndo").onclick=undo;
+  return{open:()=>{firstX=true;newRound()}}})();
+
+// ---------- 2048 ----------
+const G=(()=>{
+  const N=4;let grid,score,best=store.get("g2048Best",0),prev=null,won=false,ids=0,dailyHit={};
+  const C={2:["#FFFFFF","#B9BBE8","#3B3FC0"],4:["#DADBFF","#A9ACE0","#3B3FC0"],8:["#8E91FF","#5B5FEF","#FFFFFF"],16:["#5B5FEF","#3B3FC0","#FFFFFF"],32:["#FF9A8F","#D2483A","#FFFFFF"],64:["#FF6B5B","#D2483A","#FFFFFF"],128:["#7FE0CB","#14B89A","#0A3D33"],256:["#14B89A","#0C8A73","#FFFFFF"],512:["#FFB938","#D9921A","#2A1E00"],1024:["#FF9A3C","#C9701F","#2A1E00"],2048:["#FFD84D","#D9A91A","#2A1E00"],big:["#FFFFFF","#FFB938","#15163A"]};
+  const empty=()=>{const e=[];grid.forEach((r,i)=>r.forEach((c,j)=>{if(!c)e.push([i,j])}));return e};
+  function add(){const e=empty();if(!e.length)return;const[i,j]=e[Math.floor(Math.random()*e.length)];grid[i][j]={v:Math.random()<.9?2:4,id:++ids,isNew:true}}
+  function start(){grid=Array.from({length:N},()=>Array(N).fill(null));score=0;prev=null;won=false;add();add();render();save()}
+  function save(){store.set("g2048State",{grid:grid.map(r=>r.map(c=>c?c.v:0)),score,won})}
+  function load(){const s=store.get("g2048State",null);if(!s)return false;grid=s.grid.map(r=>r.map(v=>v?{v,id:++ids}:null));score=s.score;won=s.won;prev=null;return empty().length||canMove()}
+  function slide(row){const t=row.filter(Boolean),out=[];let gain=0;for(let i=0;i<t.length;i++){if(t[i+1]&&t[i].v===t[i+1].v){const v=t[i].v*2;out.push({v,id:++ids,merged:true});gain+=v;i++}else out.push({v:t[i].v,id:t[i].id})}while(out.length<N)out.push(null);return[out,gain]}
+  const pos=(dir,k,m)=>dir<2?[k,dir===0?m:N-1-m]:[dir===2?m:N-1-m,k];
+  function maxTile(){return Math.max(...grid.flat().map(c=>c?c.v:0))}
+  function move(dir){const snap=JSON.stringify(grid.map(r=>r.map(c=>c?c.v:0)));const old={grid:grid.map(r=>r.map(c=>c?{v:c.v,id:c.id}:null)),score};let gain=0;
+    for(let k=0;k<N;k++){const line=[];for(let m=0;m<N;m++){const[i,j]=pos(dir,k,m);line.push(grid[i][j])}const[res,g]=slide(line);gain+=g;for(let m=0;m<N;m++){const[i,j]=pos(dir,k,m);grid[i][j]=res[m]}}
+    if(JSON.stringify(grid.map(r=>r.map(c=>c?c.v:0)))===snap)return;prev=old;score+=gain;if(score>best){best=score;store.set("g2048Best",best)}
+    const mt=maxTile();if(mt>store.get("g2048Top",0))store.set("g2048Top",mt);
+    if(gain){sfx.match();buzz(12)}else{sfx.tap();buzz(5)}
+    [256,512].forEach(v=>{if(mt>=v&&!dailyHit[v]){dailyHit[v]=true;dailyEvent("t"+v)}});
+    add();render();save();
+    if(!won&&mt>=2048){won=true;save();addStars(5);sfx.win();confetti();buzz([30,40,30]);
+      dialog({stars:3,title:"You made 2048!",text:"Incredible! +5 stars. Keep going for a higher score?",stats:[["Score",score.toLocaleString()],["Best",best.toLocaleString()]],main:{label:"Keep going",arrow:true},row:[{label:"New game",fn:start},{label:"Home",fn:()=>history.back()}]})}
+    else if(!empty().length&&!canMove()){const st=mt>=1024?3:mt>=512?2:mt>=256?1:0;if(st)addStars(st);sfx.lose();
+      setTimeout(()=>dialog({mood:st?"happy":"sad",color:st?"var(--amber)":"var(--indigo)",ink:st?"var(--amber-ink)":"#fff",shadow:st?"var(--amber-dk)":"var(--indigo-dk)",stars:st||null,title:"No more moves",text:`Biggest tile: <b style="color:#fff">${mt}</b>`,
+        stats:[["Score",score.toLocaleString()],["Best",best.toLocaleString()]],main:{label:"New game",arrow:true,fn:start},row:[{label:"Undo",fn:undo},{label:"Home",fn:()=>history.back()}]}),400)}}
+  function canMove(){for(let i=0;i<N;i++)for(let j=0;j<N;j++){const v=grid[i][j]&&grid[i][j].v;if(!v)return true;if(j<N-1&&grid[i][j+1]&&grid[i][j+1].v===v)return true;if(i<N-1&&grid[i+1][j]&&grid[i+1][j].v===v)return true}return false}
+  function undo(){if(!prev){toast("Nothing to undo");return}grid=prev.grid;score=prev.score;prev=null;render();save()}
+  function render(){const bg=$("gBg");if(!bg.children.length)for(let k=0;k<16;k++){const d=document.createElement("div");d.className="cell";bg.appendChild(d)}
+    const t=$("gTiles");t.innerHTML="";const size=$("gBoard").clientWidth||320;
+    grid.forEach((r,i)=>r.forEach((c,j)=>{if(!c)return;const d=document.createElement("div"),col=C[c.v]||C.big;d.className="tile"+(c.isNew?" new":"")+(c.merged?" merged":"");
+      d.style.gridRow=i+1;d.style.gridColumn=j+1;d.style.background=col[0];d.style.boxShadow="0 4px 0 "+col[1];d.style.color=col[2];
+      const n=String(c.v).length;d.style.fontSize=Math.round(size/(n<=2?8.5:n===3?10.5:13))+"px";d.textContent=c.v;d.setAttribute("aria-label","Tile "+c.v);t.appendChild(d);delete c.isNew;delete c.merged}));
+    $("gScore").textContent=score.toLocaleString();$("gBest").textContent=best.toLocaleString();
+    const mt=maxTile();$("gGoal").style.width=Math.min(100,Math.log2(mt)/11*100)+"%";$("gGoalTxt").textContent=mt+" → 2048";$("gUndo").disabled=!prev}
+  (function(){const el=$("gBoard");let sx=null,sy=null;el.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;el.setPointerCapture(e.pointerId)});
+    el.addEventListener("pointerup",e=>{if(sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;move(Math.abs(dx)>Math.abs(dy)?(dx<0?0:1):(dy<0?2:3))});
+    addEventListener("keydown",e=>{if(!$("g2048").classList.contains("on")||document.querySelector(".scrim.on"))return;const k={ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3}[e.key];if(k!==undefined){e.preventDefault();move(k)}})})();
+  $("gNew").onclick=()=>{if(score>0)dialog({mood:"happy",color:"var(--teal)",ink:"#fff",shadow:"var(--teal-dk)",title:"New game?",text:"Your current game will be lost.",main:{label:"Start new game",fn:start},row:[{label:"Cancel"}]});else start()};
+  $("gUndo").onclick=undo;addEventListener("resize",()=>{if(grid)render()});
+  return{open:()=>{if(!grid&&!load())start();else render()}}})();
+
 renderHome();
-
-// ================= confetti =================
-function confetti(){
-  const cv = $("confetti"), cx = cv.getContext("2d"); cv.width = innerWidth; cv.height = innerHeight;
-  const cols = ["#4285F4","#EA4335","#FBBC04","#34A853","#A142F4","#24C1E0"];
-  const p = Array.from({length:120}, () => ({x:innerWidth/2, y:innerHeight*.35, vx:(Math.random()-.5)*13, vy:-Math.random()*13-4,
-    s:5+Math.random()*6, r:Math.random()*6, vr:(Math.random()-.5)*.3, c:cols[Math.floor(Math.random()*cols.length)]}));
-  let t = 0;
-  (function f(){ cx.clearRect(0,0,cv.width,cv.height);
-    p.forEach(q => { q.vy += .33; q.x += q.vx; q.y += q.vy; q.r += q.vr; cx.save(); cx.translate(q.x,q.y); cx.rotate(q.r); cx.fillStyle = q.c; cx.fillRect(-q.s/2,-q.s/4,q.s,q.s/2); cx.restore(); });
-    if(++t < 140) requestAnimationFrame(f); else cx.clearRect(0,0,cv.width,cv.height); })();
-}
-
-// ================= MEMORY MATCH =================
-const Memory = (() => {
-  const EMOJI = ["🐶","🐱","🐼","🦊","🐸","🐵","🦁","🐷","🐰","🐨","🐯","🐮"];
-  const LEVELS = {easy:{cols:3, pairs:6}, medium:{cols:4, pairs:8}, hard:{cols:4, pairs:10}};
-  let level = store.get("memLevel", "easy"), deck = [], open = [], matched = 0, moves = 0, secs = 0, timer = null, lock = false, started = false;
-
-  function start(){
-    const L = LEVELS[level];
-    const pick = [...EMOJI].sort(() => Math.random() - .5).slice(0, L.pairs);
-    deck = [...pick, ...pick].sort(() => Math.random() - .5);
-    open = []; matched = 0; moves = 0; secs = 0; lock = false; started = false; stop();
-    const g = $("memGrid"); g.innerHTML = ""; g.style.gridTemplateColumns = `repeat(${L.cols},1fr)`;
-    fit();
-    deck.forEach((e, i) => {
-      const c = document.createElement("button"); c.className = "mcard"; c.setAttribute("aria-label", "Card");
-      c.innerHTML = `<div class="in"><div class="face back"></div><div class="face front">${e}</div></div>`;
-      c.onclick = () => flip(i, c); g.appendChild(c);
-    });
-    document.querySelectorAll("#memLevel button").forEach(b => b.classList.toggle("on", b.dataset.v === level));
-    hud();
-  }
-  function fit(){
-    const L = LEVELS[level], rows = L.pairs * 2 / L.cols, g = $("memGrid");
-    const avail = innerHeight - g.getBoundingClientRect().top - 24;
-    const byH = ((avail - (rows - 1) * 8) / rows) * 0.75 * L.cols + (L.cols - 1) * 8;
-    g.style.maxWidth = Math.max(220, Math.min(level === "easy" ? 330 : 400, byH)) + "px";
-  }
-  addEventListener("resize", () => { if($("memory").classList.contains("on")) fit(); });
-  function hud(){
-    $("memMoves").textContent = moves; $("memPairs").textContent = matched + "/" + LEVELS[level].pairs; $("memTime").textContent = fmt(secs);
-    const b = store.get("memBest", {})[level]; $("memBest").textContent = b ?? "–";
-  }
-  function stop(){ clearInterval(timer); timer = null; }
-  function run(){ stop(); timer = setInterval(() => { if(!document.hidden){ secs++; $("memTime").textContent = fmt(secs); } }, 1000); }
-  function flip(i, el){
-    if(lock || el.classList.contains("up") || el.classList.contains("done")) return;
-    if(!started){ started = true; run(); }
-    el.classList.add("up"); open.push([i, el]); buzz(8);
-    if(open.length < 2) return;
-    moves++; lock = true;
-    const [[a, ea], [b, eb]] = open;
-    if(deck[a] === deck[b]){
-      setTimeout(() => { ea.classList.add("done"); eb.classList.add("done"); ea.classList.remove("up"); eb.classList.remove("up");
-        open = []; lock = false; matched++; buzz(20); hud(); if(matched === LEVELS[level].pairs) win(); }, 300);
-    } else {
-      setTimeout(() => { ea.classList.remove("up"); eb.classList.remove("up"); open = []; lock = false; }, 800);
-    }
-    hud();
-  }
-  function win(){
-    stop(); buzz([30,40,30]);
-    const best = store.get("memBest", {}), prev = best[level], isBest = prev === undefined || moves < prev;
-    if(isBest){ best[level] = moves; store.set("memBest", best); }
-    hud();
-    setTimeout(() => { confetti(); dialog("🎉", "You found them all!",
-      `${moves} moves · ${fmt(secs)}${isBest ? "<br><b>New best score!</b>" : "<br>Best: " + prev + " moves"}`,
-      [{label:"Home", fn:() => history.back()}, {label:"Play again", style:"filled", fn:start}]); }, 500);
-  }
-  document.querySelectorAll("#memLevel button").forEach(b => b.onclick = () => { level = b.dataset.v; store.set("memLevel", level); start(); });
-  $("memNew").onclick = start;
-  return { open(){ start(); }, pause(){ stop(); } };
-})();
-
-// ================= TIC-TAC-TOE =================
-const TTT = (() => {
-  const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-  let mode = store.get("tttMode", "easy"), b = [], turn = "X", over = false, firstX = true, busy = false, last = -1;
-  let score = store.get("tttScore", {x:0, d:0, o:0}), pvpScore = {x:0, d:0, o:0};
-  const SVGX = '<svg viewBox="0 0 100 100" class="mx"><line x1="22" y1="22" x2="78" y2="78"/><line x1="78" y1="22" x2="22" y2="78"/></svg>';
-  const SVGO = '<svg viewBox="0 0 100 100" class="mo"><circle cx="50" cy="50" r="30"/></svg>';
-  const winner = s => { for(const l of LINES) if(s[l[0]] && s[l[0]] === s[l[1]] && s[l[0]] === s[l[2]]) return {p:s[l[0]], line:l}; return s.every(Boolean) ? {p:"D"} : null; };
-
-  function minimax(s, player){ // returns [score, move]; O = phone maximises
-    const w = winner(s);
-    if(w) return [w.p === "O" ? 10 : w.p === "X" ? -10 : 0, -1];
-    let best = player === "O" ? [-99,-1] : [99,-1];
-    for(let i = 0; i < 9; i++) if(!s[i]){
-      s[i] = player; const [sc] = minimax(s, player === "O" ? "X" : "O"); s[i] = null;
-      const adj = sc > 0 ? sc - 1 : sc < 0 ? sc + 1 : 0; // prefer faster wins
-      if(player === "O" ? adj > best[0] : adj < best[0]) best = [adj, i];
-    }
-    return best;
-  }
-  function phoneMove(){
-    const free = b.map((v,i) => v ? -1 : i).filter(i => i >= 0);
-    if(mode === "hard") return minimax([...b], "O")[1];
-    // easy: win if possible, block sometimes, otherwise random
-    for(const p of ["O","X"]) for(const i of free){ const s = [...b]; s[i] = p; const w = winner(s); if(w && w.p === p && (p === "O" || Math.random() < .5)) return i; }
-    return free[Math.floor(Math.random() * free.length)];
-  }
-  function newRound(){
-    b = Array(9).fill(null); over = false; busy = false; last = -1;
-    turn = firstX ? "X" : "O"; firstX = !firstX;
-    render(); $("tttAgain").style.visibility = "hidden";
-    if(mode !== "pvp" && turn === "O"){ busy = true; status(); setTimeout(() => { place(phoneMove()); busy = false; }, 450); }
-  }
-  function place(i){
-    if(over || b[i]) return;
-    b[i] = turn; last = i; buzz(10);
-    const w = winner(b);
-    if(w){ end(w); } else { turn = turn === "X" ? "O" : "X"; }
-    render();
-  }
-  function end(w){
-    over = true;
-    const sc = mode === "pvp" ? pvpScore : score;
-    if(w.p === "X") sc.x++; else if(w.p === "O") sc.o++; else sc.d++;
-    if(mode !== "pvp") store.set("tttScore", score);
-    $("tttAgain").style.visibility = "visible";
-    if(w.p === "X" || (mode === "pvp" && w.p === "O")){ buzz([30,40,30]); confetti(); }
-  }
-  function status(){
-    const s = $("tttStatus"), w = over ? winner(b) : null;
-    const name = p => mode === "pvp" ? (p === "X" ? "Player ✕" : "Player ○") : (p === "X" ? "You" : "Phone");
-    if(w) s.innerHTML = w.p === "D" ? "<b>It's a draw!</b>" : `<b>${name(w.p)} ${mode !== "pvp" && w.p === "X" ? "win" : "wins"}!</b>${mode !== "pvp" && w.p === "O" ? " Try again 💪" : " 🎉"}`;
-    else s.innerHTML = mode !== "pvp" ? (turn === "O" ? "Phone is thinking…" : "<b>Your turn</b> (✕)") : `<b>${name(turn)}</b>'s turn`;
-  }
-  function render(){
-    const g = $("tttGrid"), w = over ? winner(b) : null;
-    g.innerHTML = "";
-    b.forEach((v, i) => {
-      const c = document.createElement("button");
-      c.setAttribute("aria-label", v ? v : "Empty square " + (i+1));
-      if(v) c.innerHTML = (v === "X" ? SVGX : SVGO).replace('class="m', i === last ? 'class="m' : 'class="still m');
-      if(w && w.line && w.line.includes(i)) c.classList.add("win");
-      c.disabled = !!v || over;
-      c.onclick = () => {
-        if(busy || over || b[i]) return;
-        if(mode !== "pvp" && turn !== "X") return;
-        place(i);
-        if(mode !== "pvp" && !over){ busy = true; status(); setTimeout(() => { place(phoneMove()); busy = false; status(); }, 450); }
-      };
-      g.appendChild(c);
-    });
-    const sc = mode === "pvp" ? pvpScore : score;
-    $("tttX").textContent = sc.x; $("tttD").textContent = sc.d; $("tttO").textContent = sc.o;
-    $("tttLabelX").textContent = mode === "pvp" ? "Player ✕" : "You (✕)";
-    $("tttLabelO").textContent = mode === "pvp" ? "Player ○" : "Phone (○)";
-    status();
-  }
-  document.querySelectorAll("#tttMode button").forEach(x => x.onclick = () => { mode = x.dataset.v; store.set("tttMode", mode); setSeg(); firstX = true; newRound(); });
-  const setSeg = () => document.querySelectorAll("#tttMode button").forEach(x => x.classList.toggle("on", x.dataset.v === mode));
-  $("tttNew").onclick = newRound; $("tttAgain").onclick = newRound;
-  return { open(){ setSeg(); firstX = true; newRound(); } };
-})();
-
-// ================= 2048 =================
-const G = (() => {
-  const N = 4;
-  let grid, score, best = store.get("g2048Best", 0), prev = null, won = false, keepGoing = false, ids = 0;
-  const COLORS = { // [bg, fg]
-    2:["#E8F0FE","#174EA6"], 4:["#D2E3FC","#174EA6"], 8:["#AECBFA","#0B3D91"], 16:["#8AB4F8","#0B3D91"],
-    32:["#669DF6","#fff"], 64:["#4285F4","#fff"], 128:["#81C995","#0D3B1E"], 256:["#5BB974","#fff"],
-    512:["#34A853","#fff"], 1024:["#FDD663","#3C2A00"], 2048:["#FBBC04","#3C2A00"], big:["#EA4335","#fff"]
-  };
-  function empty(){ const e = []; grid.forEach((r,i) => r.forEach((c,j) => { if(!c) e.push([i,j]); })); return e; }
-  function add(){ const e = empty(); if(!e.length) return; const [i,j] = e[Math.floor(Math.random()*e.length)]; grid[i][j] = {v: Math.random() < .9 ? 2 : 4, id: ++ids, isNew:true}; }
-  function start(){
-    grid = Array.from({length:N}, () => Array(N).fill(null)); score = 0; prev = null; won = false; keepGoing = false;
-    add(); add(); render(); save();
-  }
-  function save(){ store.set("g2048State", {grid: grid.map(r => r.map(c => c ? c.v : 0)), score, won, keepGoing}); }
-  function load(){
-    const s = store.get("g2048State", null); if(!s) return false;
-    grid = s.grid.map(r => r.map(v => v ? {v, id: ++ids} : null)); score = s.score; won = s.won; keepGoing = s.keepGoing; prev = null;
-    if(!empty().length && !canMove()) return false;
-    return true;
-  }
-  function slide(row){ // slide toward index 0
-    const t = row.filter(Boolean); const out = []; let gain = 0;
-    for(let i = 0; i < t.length; i++){
-      if(t[i+1] && t[i].v === t[i+1].v){ const v = t[i].v * 2; out.push({v, id: ++ids, merged:true}); gain += v; i++; }
-      else out.push({v:t[i].v, id:t[i].id});
-    }
-    while(out.length < N) out.push(null);
-    return [out, gain];
-  }
-  function move(dir){ // 0 left, 1 right, 2 up, 3 down
-    const snapshot = JSON.stringify(grid.map(r => r.map(c => c ? c.v : 0)));
-    const old = {grid: grid.map(r => r.map(c => c ? {v:c.v, id:c.id} : null)), score};
-    let gain = 0;
-    for(let k = 0; k < N; k++){
-      let line = [];
-      for(let m = 0; m < N; m++){ const [i,j] = dir < 2 ? [k, dir === 0 ? m : N-1-m] : [dir === 2 ? m : N-1-m, k]; line.push(grid[i][j]); }
-      const [res, g] = slide(line); gain += g;
-      for(let m = 0; m < N; m++){ const [i,j] = dir < 2 ? [k, dir === 0 ? m : N-1-m] : [dir === 2 ? m : N-1-m, k]; grid[i][j] = res[m]; }
-    }
-    if(JSON.stringify(grid.map(r => r.map(c => c ? c.v : 0))) === snapshot) return;
-    prev = old; score += gain; if(score > best){ best = score; store.set("g2048Best", best); }
-    buzz(gain ? 12 : 5);
-    add(); render(); save();
-    if(!won && grid.some(r => r.some(c => c && c.v >= 2048))){
-      won = true; save(); confetti(); buzz([30,40,30]);
-      dialog("🏆", "You made 2048!", "Amazing! Keep going for a higher score?", [{label:"New game", fn:start}, {label:"Keep going", style:"filled", fn:() => { keepGoing = true; save(); }}]);
-    } else if(!empty().length && !canMove()){
-      setTimeout(() => dialog("🧩", "No more moves", `Your score: <b>${score.toLocaleString()}</b><br>Best: ${best.toLocaleString()}`,
-        [{label:"Undo", fn:undo}, {label:"New game", style:"filled", fn:start}]), 300);
-    }
-  }
-  function canMove(){
-    for(let i = 0; i < N; i++) for(let j = 0; j < N; j++){
-      const v = grid[i][j] && grid[i][j].v;
-      if(!v) return true;
-      if(j < N-1 && grid[i][j+1] && grid[i][j+1].v === v) return true;
-      if(i < N-1 && grid[i+1][j] && grid[i+1][j].v === v) return true;
-    }
-    return false;
-  }
-  function undo(){ if(!prev){ snack("Nothing to undo"); return; } grid = prev.grid; score = prev.score; prev = null; render(); save(); }
-  function render(){
-    const bg = $("gBg"); if(!bg.children.length) for(let k = 0; k < N*N; k++) bg.appendChild(document.createElement("div"));
-    const t = $("gTiles"); t.innerHTML = "";
-    const size = $("gBoard").clientWidth || 300;
-    grid.forEach((r,i) => r.forEach((c,j) => {
-      if(!c) return;
-      const d = document.createElement("div"); const col = COLORS[c.v] || COLORS.big;
-      d.className = "tile" + (c.isNew ? " new" : "") + (c.merged ? " merged" : "");
-      d.style.gridRow = i+1; d.style.gridColumn = j+1; d.style.background = col[0]; d.style.color = col[1];
-      const digits = String(c.v).length; d.style.fontSize = Math.round(size / (digits <= 2 ? 9 : digits === 3 ? 11 : 13.5)) + "px";
-      d.textContent = c.v; t.appendChild(d);
-      delete c.isNew; delete c.merged;
-    }));
-    $("gScore").textContent = score.toLocaleString(); $("gBest").textContent = best.toLocaleString();
-    $("g2048Undo").style.opacity = prev ? 1 : .38;
-  }
-  // input: swipe + keys
-  (function(){
-    const el = $("gBoard"); let sx = null, sy = null;
-    el.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); });
-    el.addEventListener("pointerup", e => {
-      if(sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if(Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-      move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 1) : (dy < 0 ? 2 : 3));
-    });
-    addEventListener("keydown", e => {
-      if(!$("g2048").classList.contains("on") || document.querySelector(".scrim.on")) return;
-      const k = {ArrowLeft:0, ArrowRight:1, ArrowUp:2, ArrowDown:3}[e.key]; if(k !== undefined){ e.preventDefault(); move(k); }
-    });
-  })();
-  $("g2048New").onclick = () => { if(score > 0) dialog("🔄", "Start a new game?", "Your current game will be lost.", [{label:"Cancel"}, {label:"New game", style:"filled", fn:start}]); else start(); };
-  $("g2048Undo").onclick = undo;
-  addEventListener("resize", () => { if(grid) render(); });
-  return { open(){ if(!grid && !load()) start(); else render(); } };
-})();
 </script>
 </body>
 </html>

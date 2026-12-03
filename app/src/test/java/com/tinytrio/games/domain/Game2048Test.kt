@@ -190,4 +190,28 @@ class Game2048Test {
         }
         assertTrue(moves > 50)
     }
+
+    @Test fun rowMergeExamplesFromTheSpec() {
+        assertEquals(listOf(4, 4, 0, 0), slide(2, 2, 2, 2).line)
+        assertEquals(listOf(4, 4, 0, 0), slide(2, 2, 4, 0).line)
+        assertEquals(listOf(8, 4, 0, 0), slide(4, 4, 4, 0).line)
+        assertEquals(listOf(8, 0, 0, 0), slide(4, 0, 0, 4).line)
+        assertEquals(listOf(8, 2, 0, 0), slide(4, 4, 2, 0).line) // no double merge: 4+4=8 stays, 2 slides up to it
+    }
+
+    @Test fun goalBarIsLogTwoOfBiggestTileOverEleven() {
+        assertEquals(1f / 11f, Game2048.goalFractionFor(2), 1e-4f)
+        assertEquals(9f / 11f, Game2048.goalFractionFor(512), 1e-4f)
+        assertEquals(1f, Game2048.goalFractionFor(2048), 1e-4f)
+        assertEquals(1f, Game2048.goalFractionFor(4096), 1e-4f)
+        assertEquals(9f / 11f, g(row(512, 2, 0, 0), row(0, 0, 0, 0), row(0, 0, 0, 0), row(0, 0, 0, 0)).goalFraction, 1e-4f)
+    }
+
+    @Test fun starsAtGameOverByBiggestTile() {
+        assertEquals(0, Game2048.starsForBiggestTile(128))
+        assertEquals(1, Game2048.starsForBiggestTile(256))
+        assertEquals(2, Game2048.starsForBiggestTile(512))
+        assertEquals(3, Game2048.starsForBiggestTile(1024))
+        assertEquals(3, Game2048.starsForBiggestTile(2048))
+    }
 }

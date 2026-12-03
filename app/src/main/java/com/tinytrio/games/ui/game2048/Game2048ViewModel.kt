@@ -2,6 +2,7 @@ package com.tinytrio.games.ui.game2048
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tinytrio.games.data.ProgressRepository
 import com.tinytrio.games.data.ScoreRepository
 import com.tinytrio.games.data.Settings
 import com.tinytrio.games.data.SettingsRepository
@@ -9,6 +10,8 @@ import com.tinytrio.games.domain.Direction
 import com.tinytrio.games.domain.Game2048
 import com.tinytrio.games.ui.common.GameEvent
 import com.tinytrio.games.ui.common.Haptics
+import com.tinytrio.games.ui.common.Sfx
+import com.tinytrio.games.ui.common.SoundPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -29,23 +32,30 @@ data class Game2048UiState(
     val best: Int = 0,
     val dialog: Dialog2048 = Dialog2048.None,
     val confettiBurst: Int = 0,
+    /** Stars earned when the game ended (0 = none). */
+    val overStars: Int = 0,
 )
 
 @HiltViewModel
 class Game2048ViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val scoreRepo: ScoreRepository,
+    private val progressRepo: ProgressRepository,
+    private val sounds: SoundPlayer,
 ) : ViewModel() {
 
     private val game = MutableStateFlow<Game2048?>(null)
     private val dialog = MutableStateFlow(Dialog2048.None)
     private val burst = MutableStateFlow(0)
+    private val overStars = MutableStateFlow(0)
+    /** Tile sizes already reported to the daily challenge. */
+    private val reported = mutableSetOf<Int>()
 
     val settings: StateFlow<Settings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
 
     val uiState: StateFlow<Game2048UiState> =
-        combine(game, scoreRepo.best2048, dialog, burst) { g, best, d, b -> Game2048UiState(g, best, d, b) }
+        combine(game, scoreRepo.best2048, dialog, burst, overStars) { g, best, d, b, o -> Game2048UiState(g, best, d, b, o) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, Game2048UiState())
 
     private val _events = Channel<GameEvent>(Channel.BUFFERED)
@@ -67,17 +77,27 @@ class Game2048ViewModel @Inject constructor(
         game.value = after
         val gain = after.score - before.score
         buzz(longArrayOf(if (gain > 0) 12 else 5))
+        sounds.play(if (gain > 0) Sfx.Match else Sfx.Tap)
         viewModelScope.launch {
             scoreRepo.saveGame2048(after)
             if (after.score > uiState.value.best) scoreRepo.setBest2048(after.score)
+            scoreRepo.setBiggestTile(after.maxTile)
+            // Daily challenges: "Make a 256 tile" / "Make a 512 tile".
+            for (t in listOf(256, 512)) if (after.maxTile >= t && reported.add(t)) progressRepo.dailyEvent("t$t")
         }
         if (after.won && !before.won) {
             buzz(Haptics.WIN)
+            sounds.play(Sfx.Win)
             burst.update { it + 1 }
+            viewModelScope.launch { progressRepo.addStars(Game2048.WIN_STARS) }
             dialog.value = Dialog2048.Won
         } else if (after.isGameOver) {
+            sounds.play(Sfx.Lose)
+            val stars = after.gameOverStars
+            overStars.value = stars
+            if (stars > 0) viewModelScope.launch { progressRepo.addStars(stars) }
             viewModelScope.launch {
-                delay(300)
+                delay(400)
                 if (game.value === after) dialog.value = Dialog2048.GameOver
             }
         }

@@ -16,30 +16,39 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What the Home chips show. Games write these in later steps. */
-data class HomeScores(
-    val memoryBestMoves: Int? = null,
-    val tttWins: Int = 0,
-    val tttDraws: Int = 0,
-    val tttLosses: Int = 0,
+/** Best scores for Home and Trophies. */
+data class BestScores(
+    val memoryBest: Map<MemoryLevel, Int> = emptyMap(),
+    val ttt: TttScore = TttScore(),
     val best2048: Int = 0,
+    val biggestTile: Int = 0,
 ) {
-    val tttPlayed get() = tttWins + tttDraws + tttLosses > 0
+    val tttPlayed get() = ttt.wins + ttt.draws + ttt.losses > 0
 }
 
 @Singleton
 class ScoreRepository @Inject constructor(
     private val store: DataStore<Preferences>,
 ) {
-    val homeScores: Flow<HomeScores> = store.data.map { p ->
-        HomeScores(
-            memoryBestMoves = listOf("easy", "medium", "hard")
-                .firstNotNullOfOrNull { p[intPreferencesKey("mem_best_$it")] },
-            tttWins = p[intPreferencesKey("ttt_wins")] ?: 0,
-            tttDraws = p[intPreferencesKey("ttt_draws")] ?: 0,
-            tttLosses = p[intPreferencesKey("ttt_losses")] ?: 0,
+    private val biggestTileKey = intPreferencesKey("g2048_top")
+
+    val bestScores: Flow<BestScores> = store.data.map { p ->
+        BestScores(
+            memoryBest = MemoryLevel.entries
+                .mapNotNull { l -> p[intPreferencesKey("mem_best_${l.name.lowercase()}")]?.let { l to it } }.toMap(),
+            ttt = TttScore(
+                p[intPreferencesKey("ttt_wins")] ?: 0,
+                p[intPreferencesKey("ttt_draws")] ?: 0,
+                p[intPreferencesKey("ttt_losses")] ?: 0,
+            ),
             best2048 = p[intPreferencesKey("best_2048")] ?: 0,
+            biggestTile = p[biggestTileKey] ?: 0,
         )
+    }
+
+    /** Remember the biggest 2048 tile ever made (shown in Trophies). */
+    suspend fun setBiggestTile(value: Int) = store.edit {
+        if (value > (it[biggestTileKey] ?: 0)) it[biggestTileKey] = value
     }
 
     private fun memBestKey(level: MemoryLevel) = intPreferencesKey("mem_best_${level.name.lowercase()}")
