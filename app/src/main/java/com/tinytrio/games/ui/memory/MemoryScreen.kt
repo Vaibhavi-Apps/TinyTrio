@@ -251,7 +251,11 @@ private fun MemoryCardView(card: MemoryCard, faceUp: Boolean, matched: Boolean, 
                 scaleX = pop.value; scaleY = pop.value
             }
             .semantics {
-                contentDescription = if (faceUp) "Card, $name" else "Hidden card"
+                contentDescription = when {
+                    matched -> "Matched card, $name"
+                    faceUp -> "Card, $name"
+                    else -> "Hidden card"
+                }
             }
             .clickable(onClick = onClick, role = Role.Button),
     ) {

@@ -98,6 +98,21 @@ private val TileColors: Map<Int, TileColor> = mapOf(
 private val BigTile = tile(0xFFFFFFFF, 0xFFFFB938, 0xFF15163A)
 
 private val CellShadow = Color(0xFF1A1B4A)
+/** Shortest drag that counts as a swipe (was 24dp in 1.0.0). */
+private val SwipeMinDistance = 12.dp
+
+/** A drag within roughly 30° of 45° is a diagonal and is ignored. */
+private const val DiagonalRatio = 0.6f
+
+/** The swipe direction for a drag of ([dx], [dy]) pixels, or null if it is too short or diagonal. */
+internal fun swipeDirection(dx: Float, dy: Float, minDistance: Float): Direction? {
+    val ax = abs(dx); val ay = abs(dy)
+    val major = maxOf(ax, ay)
+    if (major < minDistance || minOf(ax, ay) > major * DiagonalRatio) return null
+    return if (ax > ay) (if (dx < 0) Direction.Left else Direction.Right)
+    else (if (dy < 0) Direction.Up else Direction.Down)
+}
+
 private val BoardPadding = 12.dp
 private val TileGap = 10.dp
 
@@ -248,7 +263,7 @@ private fun Board(game: Game2048, size: Dp, onSwipe: (Direction) -> Unit) {
     val focus = remember { FocusRequester() }
     val latestSwipe by rememberUpdatedState(onSwipe)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    val threshold = with(LocalDensity.current) { SwipeMinDistance.toPx() }
     val fontScale = LocalDensity.current.fontScale
     val shape = RoundedCornerShape(28.dp)
 
@@ -273,12 +288,7 @@ private fun Board(game: Game2048, size: Dp, onSwipe: (Direction) -> Unit) {
                     onDragStart = { dx = 0f; dy = 0f },
                     onDrag = { change, amount -> change.consume(); dx += amount.x; dy += amount.y },
                     onDragEnd = {
-                        if (maxOf(abs(dx), abs(dy)) >= threshold) {
-                            latestSwipe(
-                                if (abs(dx) > abs(dy)) (if (dx < 0) Direction.Left else Direction.Right)
-                                else (if (dy < 0) Direction.Up else Direction.Down),
-                            )
-                        }
+                        swipeDirection(dx, dy, threshold)?.let { latestSwipe(it) }
                     },
                 )
             }

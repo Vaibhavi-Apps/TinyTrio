@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,7 +86,7 @@ fun SettingsDialog(
                     )
                     SwitchRow("Sounds", "Pops, flips and cheers", settings.sound, onSound)
                     SwitchRow("Vibration", "Little buzz on moves and wins", settings.haptics, onHaptics)
-                    SwitchRow("How-to tips", "Show tips in each game", settings.tips, onTips)
+                    SwitchRow("Tips", "Show a How to play tip the first time you open a game", settings.tips, onTips)
                     ChunkyButton(
                         text = "Done",
                         onClick = onDismiss,
@@ -118,6 +119,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
             Modifier
                 .fillMaxWidth()
                 .toggleable(value = checked, role = Role.Switch, onValueChange = { tap(); onChange(it) })
+                .heightIn(min = 48.dp)
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,

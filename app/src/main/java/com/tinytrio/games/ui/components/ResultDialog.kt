@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -93,7 +96,10 @@ fun ResultDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (stars != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) { contentDescription = "$stars of 3 stars" },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom,
+                    ) {
                         listOf(46 to 1, 62 to 2, 46 to 3).forEach { (size, n) ->
                             Icon(
                                 ArcadeIcons.Star, contentDescription = null, modifier = Modifier.size(size.dp),
@@ -136,7 +142,7 @@ fun ResultDialog(
                 }
             }
             // The mascot sits half out of the top of the sheet.
-            Box(Modifier.align(Alignment.TopCenter).offset(y = (-44).dp)) { DialogMascot(mascot) }
+            Box(Modifier.align(Alignment.TopCenter).offset(y = (-44).dp).clearAndSetSemantics {}) { DialogMascot(mascot) }
         }
         }
     }

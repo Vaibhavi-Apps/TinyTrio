@@ -289,7 +289,7 @@ private fun Board(ui: TttUiState, onClick: (Int) -> Unit) {
                         mark = mark, animate = i == ui.lastMove, winning = i in win,
                         enabled = mark == null && !ui.game.isOver && !ui.busy &&
                             (!ui.mode.vsPhone || ui.game.turn == Mark.X),
-                        label = mark?.name ?: "Empty square ${i + 1}",
+                        label = if (mark != null) "Square ${i + 1}, ${mark.name}" else "Empty square ${i + 1}",
                         onClick = { onClick(i) },
                         modifier = Modifier.weight(1f).aspectRatio(1f),
                     )
